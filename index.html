@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ágape Ponto – Demonstração</title>
+<style>
+:root{--azul:#087e61;--azul2:#103e35;--verde:#13a77a;--vermelho:#c0392b;--amarelo:#f29e4c;--ouro:#d4af37;--bg:#f3f6f5;--card:#fff;--txt:#193b35;--mut:#748780;--bd:#dbe6e1}
+*{box-sizing:border-box}
+body{margin:0;font-family:'Segoe UI',Arial,sans-serif;background:var(--bg);color:var(--txt);font-size:15px}
+button{font:inherit;cursor:pointer}
+.top{background:var(--azul2);color:#fff;display:flex;align-items:center;gap:10px;padding:8px 14px;flex-wrap:wrap}
+.top b{font-size:17px}.top .sp{flex:1}
+.top button{background:transparent;border:1px solid #ffffff66;color:#fff;border-radius:18px;padding:6px 14px}
+.top button.on{background:#fff;color:var(--azul2);font-weight:700}
+.demo{background:#fff3cd;color:#664d03;font-size:12px;text-align:center;padding:4px 8px}
+#app{max-width:1100px;margin:0 auto;padding:12px}
+/* celular */
+.phone{max-width:420px;margin:0 auto;background:var(--card);border-radius:22px;border:1px solid var(--bd);box-shadow:0 6px 24px #0002;overflow:hidden;min-height:640px;display:flex;flex-direction:column}
+.ph-h{background:var(--azul);color:#fff;padding:14px 16px}
+.ph-h small{opacity:.85}
+.ph-b{padding:14px;flex:1;overflow:auto}
+.tabs{display:flex;border-top:1px solid var(--bd);background:#fafcfd}
+.tabs button{flex:1;border:0;background:transparent;padding:10px 2px;font-size:12px;color:var(--mut)}
+.tabs button.on{color:var(--azul);font-weight:700;border-top:3px solid var(--azul)}
+.relogio{font-size:44px;font-weight:700;text-align:center;color:var(--azul);letter-spacing:1px}
+.data{text-align:center;color:var(--mut);margin-bottom:10px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.bt{padding:16px 8px;border-radius:14px;border:2px solid var(--bd);background:#fff;font-weight:700;font-size:15px}
+.bt.prox{background:var(--azul);color:#fff;border-color:var(--azul)}
+.bt:disabled{opacity:.4;cursor:not-allowed}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px 12px;margin:8px 0}
+.card h3{margin:0 0 6px;font-size:15px}
+.mut{color:var(--mut);font-size:13px}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px}
+.t-ok{background:#e3f2ec;color:#185c3f}.t-no{background:#fdecea;color:#922b21}.t-am{background:#fdf0dc;color:#7a4b06}.t-az{background:#e1eef3;color:#0b4653}.t-cz{background:#eceff1;color:#455a64}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border-bottom:1px solid var(--bd);padding:6px 6px;text-align:left;vertical-align:top}
+th{background:#f3f8fa;font-size:12px}
+.pos{color:var(--verde);font-weight:700}.neg{color:var(--vermelho);font-weight:700}
+input,select,textarea{font:inherit;padding:8px;border:1px solid var(--bd);border-radius:8px;width:100%;margin:4px 0 8px}
+label{font-size:13px;color:var(--mut)}
+.btn{background:var(--azul);color:#fff;border:0;border-radius:10px;padding:9px 14px;font-weight:700}
+.btn.sec{background:#fff;color:var(--azul);border:1px solid var(--azul)}
+.btn.ok{background:var(--verde)}.btn.no{background:var(--vermelho)}
+.btn.sm{padding:4px 10px;font-size:12px}
+.modal{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;z-index:9;padding:12px}
+.modal>div{background:#fff;border-radius:16px;padding:16px;max-width:420px;width:100%;max-height:92vh;overflow:auto}
+video,canvas.cam{width:100%;border-radius:12px;background:#111;aspect-ratio:4/3;object-fit:cover}
+.step{display:flex;gap:8px;align-items:center;margin:6px 0}
+.dot{width:14px;height:14px;border-radius:50%;background:#cfd8dc;flex:none}.dot.ok{background:var(--verde)}.dot.er{background:var(--amarelo)}
+/* RH */
+.rh{display:grid;grid-template-columns:200px 1fr;gap:12px}
+.side{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:8px;height:fit-content}
+.side button{display:block;width:100%;text-align:left;border:0;background:transparent;padding:9px 10px;border-radius:8px;color:var(--txt)}
+.side button.on{background:var(--azul);color:#fff;font-weight:700}
+.main{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;min-width:0;overflow:auto}
+.main h2{margin:0 0 10px;color:var(--azul)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:12px}
+.kpi{border-radius:12px;padding:12px;text-align:center}
+.kpi b{display:block;font-size:30px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}.row>*{flex:1;min-width:130px}
+@media(max-width:760px){.rh{grid-template-columns:1fr}.side{display:flex;overflow:auto}.side button{white-space:nowrap;width:auto}}
+.side{background:#103e35;border-color:#103e35}.side button{color:#dcece5}.side button:hover{background:#1c5547}.side button.on{background:#286352;color:#fff}.side .mut{color:#b0cfc3}
+.cupom{background:#fdf0d5;border-top:2px dashed #d9b36c;border-bottom:2px dashed #d9b36c;padding:12px 14px;margin:8px 0}
+.cp-g{display:flex;gap:18px;flex-wrap:wrap}.cp-l{color:#8a7a5a;font-size:12px;margin-top:8px}.cp-v{font-weight:700;font-size:15px;word-break:break-word}
+.cp-id{font-family:Consolas,monospace;font-size:13px;font-weight:700;word-break:break-all}.cp-f{font-size:10px;color:#8a7a5a;margin-top:10px;text-align:right}
+.foot{text-align:center;font-size:12px;color:var(--mut);padding:14px}
+.bar{height:12px;background:#e5efeb;border-radius:10px;margin:4px 0 12px}.bar i{display:block;height:100%;background:#13a77a;border-radius:10px}
+@media print{.top,.demo,.side,.no-print,.tabs,.foot{display:none!important}.rh{display:block}.main{border:0}
+body.imp-comp #app,body.imp-comp .top,body.imp-comp .demo,body.imp-comp .foot{display:none!important}body.imp-comp .modal{position:static;background:none;padding:0}body.imp-comp .modal button{display:none}}
+</style>
+</head>
+<body>
+<div class="top"><b><span style="color:var(--ouro)">◈</span> ÁGAPE PONTO</b><small style="opacity:.75">Gestão inteligente de jornadas</small><span class="sp"></span>
+<button id="bCol" class="on">📱 App do colaborador</button><button id="bRh">🖥 Painel do RH</button><button id="bRes" title="Voltar os dados de exemplo">↺ Reiniciar demo</button></div>
+<div class="demo">DEMONSTRAÇÃO com dados fictícios. Reconhecimento facial simulado. Os dados ficam só neste navegador.</div>
+<div id="app"></div>
+<div class="foot">Ágape Systems · Protótipo comercial · Dados fictícios · Sem conexão com equipamentos reais</div>
+<div id="modal"></div>
+<script>
+const KEY='pontoDemo.v3';
+const ESC={'5x2':{d:480,ent:480,dias:[1,2,3,4,5]},'6x1':{d:440,ent:480,dias:[1,2,3,4,5,6]},'12x36':{d:660,ent:420,alt:true}};
+const TIPOS={entrada:'Entrada',saida_almoco:'Saída para o almoço',volta_almoco:'Volta do almoço',saida:'Saída'};
+const SEQ=['entrada','saida_almoco','volta_almoco','saida'];
+const MODOS={alertar:'Permitir fora da cerca, com alerta ao RH',bloquear:'Bloquear o ponto fora da cerca'};
+const MESES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const DIAS=['dom','seg','ter','qua','qui','sex','sáb'];
+let S=null, view='col', tela='inicio', rhTela='dashboard', mesOff=0, marcFiltro='todas';
+let relogioTimer=null;
+
+function p2(n){return String(n).padStart(2,'0')}
+function ymd(d){return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())}
+function addDias(d,n){const x=new Date(d);x.setDate(x.getDate()+n);return x}
+function mm(m){const s=m<0?'-':'';m=Math.abs(Math.round(m));return s+p2(Math.floor(m/60))+':'+p2(m%60)}
+function sg(m){return (m>0?'+':'')+mm(m)}
+function hhmm(ts){const d=new Date(ts);return p2(d.getHours())+':'+p2(d.getMinutes())}
+function dtBR(ds){const [a,m,d]=ds.split('-');return d+'/'+m+'/'+a}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function mk(ds,min){const [a,m,d]=ds.split('-').map(Number);return new Date(a,m-1,d,Math.floor(min/60),min%60,0).toISOString()}
+
+function seed(){
+  const rnd=mulberry(42);const hoje=new Date();
+  const colabs=[
+   {id:1,nome:'Ana Beatriz Souza',mat:'1001',cargo:'Analista Financeiro',setor:'Financeiro',escala:'5x2',emp:1,sal:5200,saldoIni:95},
+   {id:2,nome:'Carlos Eduardo Lima',mat:'1002',cargo:'Auxiliar Administrativo',setor:'Administrativo',escala:'5x2',emp:1,sal:2400,saldoIni:-40},
+   {id:3,nome:'Fernanda Costa',mat:'1003',cargo:'Atendente',setor:'Atendimento',escala:'6x1',emp:1,sal:2100,saldoIni:30},
+   {id:4,nome:'João Pedro Alves',mat:'1004',cargo:'Técnico de TI',setor:'TI',escala:'5x2',emp:1,sal:4300,saldoIni:180},
+   {id:5,nome:'Mariana Oliveira',mat:'1005',cargo:'Enfermeira',setor:'Saúde',escala:'12x36',emp:2,sal:4800,saldoIni:60},
+   {id:6,nome:'Ricardo Mendes',mat:'1006',cargo:'Motorista',setor:'Logística',escala:'6x1',emp:2,sal:3100,saldoIni:-20},
+   {id:7,nome:'Patrícia Nogueira',mat:'1007',cargo:'Analista de RH',setor:'RH',escala:'5x2',emp:1,sal:4600,saldoIni:0},
+   {id:8,nome:'Lucas Ferreira',mat:'1008',cargo:'Vendedor',setor:'Comercial',escala:'6x1',emp:1,sal:2800,saldoIni:75}];
+  const batidas=[];let id=1;
+  colabs.forEach(c=>{c.cpf='***.'+String(100+c.id*37)+'.'+String(200+c.id*53)+'-**';c.externo=(c.id===6||c.id===8)});
+  const cercas=[{id:1,nome:'Sede – Hospital',emp:1,lat:-3.1190,lng:-60.0217,raio:150,ativa:true},{id:2,nome:'Anexo – Ambulatório',emp:1,lat:-3.1226,lng:-60.0217,raio:100,ativa:true},{id:3,nome:'Galpão de Logística',emp:2,lat:-3.1105,lng:-60.0335,raio:250,ativa:true}];
+  let kF=1;while(!escalado(colabs[1],addDias(hoje,-kF)))kF++; // último dia útil do Carlos: ficou sem a batida de saída
+  const diaImpar=ymd(addDias(hoje,-kF));
+  function push(c,ds,tipo,min,orig,extra){
+    const f=cercas.find(x=>x.emp===c.emp),rel=orig==='relogio',fora=!rel&&rnd()<(c.externo?0.12:0.015);
+    const d=fora?Math.round(f.raio+250+rnd()*1500):Math.round(rnd()*f.raio*0.7),ang=rnd()*6.283;
+    const lat=f.lat+d*Math.cos(ang)/111000,lng=f.lng+d*Math.sin(ang)/(111000*Math.cos(f.lat*Math.PI/180));
+    batidas.push(Object.assign({id:id++,colab:c.id,ts:mk(ds,min),tipo,origem:orig||'app',gps:rel?'—':'simulada',dist:d,lat:+lat.toFixed(5),lng:+lng.toFixed(5),cerca:f.nome,fora},extra||{}))}
+  for(const c of colabs){
+    for(let k=21;k>=1;k--){
+      const d=addDias(hoje,-k);if(!escalado(c,d))continue;
+      if(rnd()<0.012&&!(c.id===2&&k===kF))continue; // falta
+      const e=ESC[c.escala],ds=ymd(d);
+      const ent=e.ent+Math.round(rnd()*22-6),sa=720+Math.round(rnd()*10-5),vo=sa+60+Math.round(rnd()*10-3);
+      const sai=vo+(e.d-(sa-ent))+Math.round(rnd()*40-12);
+      const o=()=>rnd()<0.3?'relogio':'app';
+      push(c,ds,'entrada',ent,o());push(c,ds,'saida_almoco',sa,o());push(c,ds,'volta_almoco',vo,o());
+      if(!(c.id===2&&ds===diaImpar))push(c,ds,'saida',sai,o());
+    }
+  }
+  const ds=ymd(hoje);
+  const hojeEnt={1:475,3:478,6:476,7:473,2:507,8:509}; // 4 e 5: sem batida
+  for(const c of colabs){ if(hojeEnt[c.id]!=null&&escalado(c,hoje)) push(c,ds,'entrada',hojeEnt[c.id],c.id===6?'relogio':'app'); }
+  const atestados=[{id:1,colab:4,ini:ymd(hoje),dias:1,motivo:'Consulta médica',arq:'atestado_joao.pdf',status:'Aprovado',em:ymd(hoje)},
+                   {id:2,colab:3,ini:ymd(addDias(hoje,-5)),dias:1,motivo:'Exame de rotina',arq:'exame_fernanda.jpg',status:'Pendente',em:ymd(addDias(hoje,-4))}];
+  const ajustes=[{id:1,colab:2,data:diaImpar,tipo:'saida',hora:'17:05',just:'Esqueci de bater a saída; saí no horário normal.',status:'Pendente',em:ymd(hoje)}];
+  const notifs=[{id:1,colab:0,txt:'Lembrete: registre o intervalo de almoço.',em:ymd(hoje)},{id:2,colab:0,txt:'Seu contracheque de outubro está disponível.',em:ymd(addDias(hoje,-20))},{id:3,colab:2,txt:'Há uma batida de saída faltando no dia '+dtBR(diaImpar)+'. Solicite a correção.',em:ymd(hoje)}];
+  const audit=[{ts:new Date().toISOString(),quem:'Sistema',acao:'Demo iniciada com dados fictícios'}];
+  const equip=[{id:1,nome:'Control iD iDFace – Recepção',emp:1,metodos:'Facial, crachá, QR Code, matrícula',online:true,ult:new Date().toISOString(),fila:[]},
+               {id:2,nome:'Relógio biométrico – Galpão',emp:2,metodos:'Biometria digital, crachá, matrícula',online:true,ult:new Date().toISOString(),fila:[]}];
+  const empresas=[{id:1,nome:'Empresa Demo Ltda',cnpj:'00.000.000/0001-00'},{id:2,nome:'Filial Logística Demo',cnpj:'00.000.000/0002-81'}];
+  return {me:1,colabs,batidas,atestados,ajustes,notifs,audit,equip,empresas,cercas,cercaModo:'alertar',nid:{b:id,a:3,j:2,n:4,c:9,e:3,eq:3,f:4}};
+}
+function load(){try{const t=localStorage.getItem(KEY);if(t){S=JSON.parse(t);return}}catch(e){}S=seed();save()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function log(quem,acao){S.audit.unshift({ts:new Date().toISOString(),quem,acao});save()}
+
+function escalado(c,d){const e=ESC[c.escala];if(e.alt){const dias=Math.floor(d.getTime()/86400000);return(dias+c.id)%2===0}return e.dias.includes(d.getDay())}
+function colab(id){return S.colabs.find(c=>c.id===id)}
+function abonado(c,ds){return S.atestados.some(a=>a.colab===c.id&&a.status==='Aprovado'&&ds>=a.ini&&ds<=ymd(addDias(new Date(a.ini+'T12:00:00'),a.dias-1)))}
+function doDia(c,ds){return S.batidas.filter(b=>b.colab===c.id&&ymd(new Date(b.ts))===ds).sort((a,b)=>a.ts<b.ts?-1:1)}
+function trabalhado(c,ds,vivo){let t=0,ab=null;for(const b of doDia(c,ds)){if(b.tipo==='entrada'||b.tipo==='volta_almoco')ab=new Date(b.ts);else if(ab){t+=(new Date(b.ts)-ab)/60000;ab=null}}if(ab&&vivo)t+=(new Date()-ab)/60000;return Math.round(t)}
+function esperado(c,ds){const d=new Date(ds+'T12:00:00');if(!escalado(c,d)||abonado(c,ds))return 0;return ESC[c.escala].d}
+function impar(c,ds){return doDia(c,ds).length%2===1&&ds!==ymd(new Date())}
+function saldoDia(c,ds){return trabalhado(c,ds,false)-esperado(c,ds)}
+function bancoTotal(c){let s=c.saldoIni||0;const hoje=new Date();for(let k=21;k>=1;k--){const ds=ymd(addDias(hoje,-k));s+=saldoDia(c,ds)}return s}
+function statusHoje(c){
+  const hoje=new Date(),ds=ymd(hoje);
+  if(abonado(c,ds))return{s:'Atestado',cls:'t-az'};
+  if(!escalado(c,hoje))return{s:'Folga',cls:'t-cz'};
+  const bs=doDia(c,ds);const e=ESC[c.escala];
+  if(!bs.length){const agora=hoje.getHours()*60+hoje.getMinutes();return agora>e.ent+10?{s:'Ausente',cls:'t-no'}:{s:'Aguardando',cls:'t-am'}}
+  const m=new Date(bs[0].ts);const min=m.getHours()*60+m.getMinutes();
+  return min>e.ent+10?{s:'Atrasado',cls:'t-am',ent:hhmm(bs[0].ts),o:bs[0].origem}:{s:'Presente',cls:'t-ok',ent:hhmm(bs[0].ts),o:bs[0].origem};
+}
+function proxTipo(c){const bs=doDia(c,ymd(new Date()));if(!bs.length)return 'entrada';const i=SEQ.indexOf(bs[bs.length-1].tipo);return i>=3?null:SEQ[i+1]}
+function dist(a,b,c,d){const R=6371000,t=x=>x*Math.PI/180,dl=t(c-a),dg=t(d-b);const h=Math.sin(dl/2)**2+Math.cos(t(a))*Math.cos(t(c))*Math.sin(dg/2)**2;return Math.round(2*R*Math.asin(Math.sqrt(h)))}
+
+function cercasDe(c){return S.cercas.filter(f=>f.ativa&&f.emp===c.emp)}
+function avaliaCerca(c,lat,lng){
+  const L=cercasDe(c);if(!L.length)return{dentro:true,cerca:'(sem cerca cadastrada)',dist:0};
+  let best=null;for(const f of L){const d=dist(f.lat,f.lng,lat,lng);const r={f,d,dentro:d<=f.raio};
+    if(!best||(r.dentro&&!best.dentro)||(r.dentro===best.dentro&&d-f.raio<best.d-best.f.raio))best=r}
+  return{dentro:best.dentro,cerca:best.f.nome,dist:best.d,raio:best.f.raio};
+}
+function nsr(b){return String(b.id).padStart(9,'0')}
+async function idMarc(b,c){
+  const emp=S.empresas.find(e=>e.id===c.emp)||{};const txt=[emp.cnpj,c.cpf,b.ts,b.tipo,b.id].join('|');let bytes;
+  try{const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(txt));bytes=Array.from(new Uint8Array(buf))}
+  catch(e){bytes=[];let h=5381;for(let i=0;i<48;i++){h=((h<<5)+h+txt.charCodeAt(i%txt.length)+i)>>>0;bytes.push(h&255)}}
+  return btoa(String.fromCharCode.apply(null,bytes)).replace(/[+/=]/g,'').slice(0,42);
+}
+
+/* ---------- COLABORADOR ---------- */
+function renderCol(){
+  const c=colab(S.me);const hoje=new Date();
+  const opts=S.colabs.map(x=>`<option value="${x.id}" ${x.id===S.me?'selected':''}>${esc(x.nome)}</option>`).join('');
+  let corpo='';
+  if(tela==='inicio'){
+    const px=proxTipo(c),bs=doDia(c,ymd(hoje));
+    const btn=t=>`<button class="bt ${px===t?'prox':''}" data-act="bater" data-t="${t}" ${px===t?'':'disabled'}>${t==='entrada'?'▶ ':t==='saida'?'■ ':'☕ '}${TIPOS[t]}</button>`;
+    corpo=`<div class="relogio" id="rel">--:--:--</div><div class="data">${DIAS[hoje.getDay()]}, ${hoje.getDate()} de ${MESES[hoje.getMonth()]} de ${hoje.getFullYear()}</div>
+    <div class="grid2">${SEQ.map(btn).join('')}</div>
+    <div class="card"><h3>Hoje</h3>${bs.length?bs.map(b=>`<div class="step"><span class="dot ok"></span><span>${TIPOS[b.tipo]} às <b>${hhmm(b.ts)}</b> <span class="mut">(${b.origem==='relogio'?'relógio':b.origem==='ajuste'?'ajuste do RH':'celular'})</span>${b.fora?' <span class="tag t-am">fora da cerca</span>':''}</span><button class="btn sec sm" style="margin-left:auto" data-act="comp" data-id="${b.id}">Comprovante</button></div>`).join(''):'<div class="mut">Nenhuma batida hoje.</div>'}
+    <div class="mut" style="margin-top:6px">Trabalhado até agora: <b>${mm(trabalhado(c,ymd(hoje),true))}</b> de ${mm(esperado(c,ymd(hoje)))}</div></div>
+    <div class="card"><h3>Banco de horas</h3><span class="${bancoTotal(c)>=0?'pos':'neg'}" style="font-size:22px">${sg(bancoTotal(c))} h</span></div>`;
+  }else if(tela==='espelho'){corpo=espelhoHtml(c)}
+  else if(tela==='banco'){corpo=bancoHtml(c)}
+  else if(tela==='mais'){
+    const nN=S.notifs.filter(n=>n.colab===0||n.colab===c.id).length;
+    corpo=`<div class="card"><h3>Mais opções</h3><div class="grid2">
+    <button class="bt" data-act="tela" data-t="atestados">📄 Atestados</button><button class="bt" data-act="tela" data-t="correcao">✏️ Corrigir ponto</button>
+    <button class="bt" data-act="tela" data-t="notifs">🔔 Notificações (${nN})</button><button class="bt" data-act="tela" data-t="holerites">💵 Contracheques</button>
+    <button class="bt" data-act="tela" data-t="marcacoes" style="grid-column:1/3">🧾 Minhas marcações e comprovantes</button></div></div>`;
+  }else if(tela==='atestados'){corpo=atestadosCol(c)}
+  else if(tela==='correcao'){corpo=correcaoCol(c)}
+  else if(tela==='notifs'){corpo=`<h3>Notificações</h3>`+S.notifs.filter(n=>n.colab===0||n.colab===c.id).map(n=>`<div class="card">${esc(n.txt)}<div class="mut">${dtBR(n.em)}</div></div>`).join('')+voltar()}
+  else if(tela==='holerites'){corpo=holeritesCol(c)}
+  else if(tela==='marcacoes'){corpo=marcacoesCol(c)}
+  const tab=(t,i,l)=>`<button class="${tela===t||(t==='mais'&&['atestados','correcao','notifs','holerites','marcacoes'].includes(tela))?'on':''}" data-act="tela" data-t="${t}">${i}<br>${l}</button>`;
+  return `<div class="phone"><div class="ph-h"><small>Olá,</small><div style="font-size:18px;font-weight:700">${esc(c.nome)}</div><small>${esc(c.cargo)} · mat. ${c.mat} · escala ${c.escala}</small>
+  <select id="trocaUser" style="margin:8px 0 0;background:#ffffff22;color:#fff;border-color:#ffffff55">${opts}</select></div>
+  <div class="ph-b">${corpo}</div><div class="tabs">${tab('inicio','⏱','Ponto')}${tab('espelho','📅','Espelho')}${tab('banco','⏳','Banco')}${tab('mais','☰','Mais')}</div></div>`;
+}
+function marcacoesCol(c){
+  const L=S.batidas.filter(b=>b.colab===c.id).sort((a,b)=>a.ts<b.ts?1:-1).slice(0,40);let ult='',h='';
+  for(const b of L){const ds=ymd(new Date(b.ts));if(ds!==ult){h+=`<div class="mut" style="margin:10px 0 2px"><b>${dtBR(ds)}</b></div>`;ult=ds}
+    h+=`<div class="card" style="display:flex;align-items:center;gap:8px;padding:8px 10px"><div style="flex:1"><b>${hhmm(b.ts)}</b> · ${TIPOS[b.tipo]}<div class="mut">${b.origem==='relogio'?'Relógio':b.origem==='ajuste'?'Ajuste do RH':'Celular'}${b.fora?' · <span style="color:var(--vermelho)">fora da cerca</span>':''}</div></div><button class="btn sec sm" data-act="comp" data-id="${b.id}">Comprovante</button></div>`}
+  return `<h3>Minhas marcações</h3><div class="mut">Toque em Comprovante para ver, imprimir ou compartilhar.</div>${h||'<div class="mut">Nenhuma marcação.</div>'}${voltar()}`;
+}
+function voltar(){return `<button class="btn sec" data-act="tela" data-t="mais" style="margin-top:8px">← Voltar</button>`}
+function mesRef(){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()+mesOff);return d}
+function espelhoHtml(c){
+  const r=mesRef(),a=r.getFullYear(),m=r.getMonth(),n=new Date(a,m+1,0).getDate(),hoje=ymd(new Date());
+  let tt=0,te=0,linhas='';
+  for(let d=1;d<=n;d++){
+    const ds=a+'-'+p2(m+1)+'-'+p2(d),dt=new Date(a,m,d);if(ds>hoje)break;
+    const bs=doDia(c,ds),tr=trabalhado(c,ds,ds===hoje),ex=esperado(c,ds),sd=tr-ex;
+    if(!bs.length&&!escalado(c,dt))continue;
+    const aus=!bs.length&&ex>0&&ds!==hoje;
+    tt+=tr;te+=ex;
+    const obs=abonado(c,ds)?'<span class="tag t-az">Atestado</span>':aus?'<span class="tag t-no">Falta</span>':impar(c,ds)?'<span class="tag t-am">⚠ batida faltando</span>':'';
+    linhas+=`<tr><td>${p2(d)} ${DIAS[dt.getDay()]}</td><td>${bs.map(b=>hhmm(b.ts)).join(' ')||'—'}</td><td>${mm(tr)}</td><td class="${sd>=0?'pos':'neg'}">${ds===hoje?'':sg(sd)}</td><td>${obs}</td></tr>`;
+  }
+  return `<div style="display:flex;justify-content:space-between;align-items:center"><button class="btn sec sm" data-act="mes" data-n="-1">◀</button><b>${MESES[m]} de ${a}</b><button class="btn sec sm" data-act="mes" data-n="1" ${mesOff>=0?'disabled':''}>▶</button></div>
+  <table style="margin-top:8px"><tr><th>Dia</th><th>Batidas</th><th>Trab.</th><th>Saldo</th><th></th></tr>${linhas||'<tr><td colspan="5" class="mut">Sem registros.</td></tr>'}</table>
+  <div class="card">Total trabalhado: <b>${mm(tt)}</b> · Esperado: <b>${mm(te)}</b></div>`;
+}
+function bancoHtml(c){
+  const hoje=new Date();let linhas='',extras=0,faltas=0;
+  for(let k=1;k<=21;k++){const ds=ymd(addDias(hoje,-k)),sd=saldoDia(c,ds);if(!esperado(c,ds)&&!doDia(c,ds).length)continue;if(sd>0)extras+=sd;else faltas+=sd;if(Math.abs(sd)>=1)linhas+=`<tr><td>${dtBR(ds)}</td><td class="${sd>=0?'pos':'neg'}">${sg(sd)}</td></tr>`}
+  const tot=bancoTotal(c);
+  return `<div class="card" style="text-align:center"><div class="mut">Saldo atual</div><div class="${tot>=0?'pos':'neg'}" style="font-size:36px">${sg(tot)} h</div></div>
+  <div class="grid2"><div class="card"><div class="mut">Horas a mais (21 dias)</div><b class="pos">${sg(extras)}</b></div><div class="card"><div class="mut">Horas a menos (21 dias)</div><b class="neg">${sg(faltas)}</b></div></div>
+  <div class="card"><h3>Movimentação (últimos 21 dias)</h3><table><tr><th>Dia</th><th>Saldo do dia</th></tr>${linhas}</table><div class="mut" style="margin-top:6px">Saldo inicial do período: ${sg(c.saldoIni||0)}. Demonstração: o cálculo de horas extras segue a regra do cliente.</div></div>`;
+}
+function atestadosCol(c){
+  const lista=S.atestados.filter(a=>a.colab===c.id).map(a=>`<div class="card"><b>${esc(a.motivo)}</b> <span class="tag ${a.status==='Aprovado'?'t-ok':a.status==='Recusado'?'t-no':'t-am'}">${a.status}</span><div class="mut">${dtBR(a.ini)} · ${a.dias} dia(s) · ${esc(a.arq)}</div></div>`).join('')||'<div class="mut">Nenhum atestado enviado.</div>';
+  return `<h3>Enviar atestado</h3><div class="card"><label>Data de início</label><input type="date" id="atIni" value="${ymd(new Date())}"><label>Quantidade de dias</label><input type="number" id="atDias" value="1" min="1" max="30">
+  <label>Motivo</label><input id="atMot" placeholder="Ex.: consulta médica"><label>Foto ou PDF do atestado</label><input type="file" id="atArq" accept="image/*,application/pdf"><button class="btn" data-act="enviarAtestado">Enviar ao RH</button></div><h3>Meus atestados</h3>${lista}${voltar()}`;
+}
+function correcaoCol(c){
+  const lista=S.ajustes.filter(a=>a.colab===c.id).map(a=>`<div class="card"><b>${TIPOS[a.tipo]}</b> em ${dtBR(a.data)} às ${a.hora} <span class="tag ${a.status==='Aprovado'?'t-ok':a.status==='Recusado'?'t-no':'t-am'}">${a.status}</span><div class="mut">${esc(a.just)}</div></div>`).join('')||'<div class="mut">Nenhuma solicitação.</div>';
+  return `<h3>Solicitar correção de ponto</h3><div class="card"><label>Dia</label><input type="date" id="ajData" value="${ymd(addDias(new Date(),-1))}"><label>Batida que faltou</label><select id="ajTipo">${SEQ.map(t=>`<option value="${t}">${TIPOS[t]}</option>`).join('')}</select>
+  <label>Horário correto</label><input type="time" id="ajHora" value="17:00"><label>Justificativa</label><textarea id="ajJust" rows="2" placeholder="Explique o que aconteceu"></textarea><button class="btn" data-act="enviarAjuste">Enviar solicitação</button></div><h3>Minhas solicitações</h3>${lista}${voltar()}`;
+}
+function holeritesCol(c){
+  const hoje=new Date();let l='';
+  for(let k=1;k<=4;k++){const d=new Date(hoje.getFullYear(),hoje.getMonth()-k,1);l+=`<div class="card" style="display:flex;justify-content:space-between;align-items:center"><span><b>${MESES[d.getMonth()]}/${d.getFullYear()}</b><div class="mut">Líquido: R$ ${liq(c).toLocaleString('pt-BR',{minimumFractionDigits:2})}</div></span><button class="btn sm" data-act="holerite" data-m="${MESES[d.getMonth()]}/${d.getFullYear()}">Ver</button></div>`}
+  return `<h3>Contracheques</h3>${l}${voltar()}`;
+}
+function liq(c){return Math.round(c.sal*0.88*100)/100}
+
+/* ---------- BATER PONTO ---------- */
+let stream=null;
+function fechaModal(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}document.getElementById('modal').innerHTML=''}
+function abrirBater(tipo){
+  const c=colab(S.me);
+  document.getElementById('modal').innerHTML=`<div class="modal"><div><h3 style="margin-top:0">${TIPOS[tipo]}</h3>
+  <div id="camBox"><video id="vid" autoplay playsinline muted></video></div>
+  <div class="step"><span class="dot" id="d1"></span><span id="t1">Reconhecimento facial: aguardando…</span></div>
+  <div class="step"><span class="dot" id="d2"></span><span id="t2">Localização GPS: aguardando…</span></div>
+  <div id="simBox" style="margin:4px 0"></div>
+  <div class="mut" style="margin:6px 0">Demo: o rosto é apenas simulado (a foto fica só neste aparelho).</div>
+  <div style="display:flex;gap:8px"><button class="btn sec" id="cancBater" style="flex:1">Cancelar</button><button class="btn" id="okBater" style="flex:2" disabled>Confirmar ponto</button></div></div></div>`;
+  document.getElementById('cancBater').onclick=fechaModal;
+  let foto=null,pos=null,gpsTipo='simulada';
+  const pronto=()=>{document.getElementById('okBater').disabled=!(foto!==null&&pos)||!!(pos&&pos.bloq)};
+  // câmera
+  const v=document.getElementById('vid');
+  function rostoOk(){document.getElementById('d1').className='dot ok';document.getElementById('t1').textContent='Rosto reconhecido (simulação) – '+c.nome.split(' ')[0];foto=foto||'';pronto()}
+  if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){
+    navigator.mediaDevices.getUserMedia({video:{facingMode:'user'}}).then(s=>{stream=s;v.srcObject=s;document.getElementById('t1').textContent='Reconhecimento facial: olhe para a câmera…';
+      setTimeout(()=>{try{const cv=document.createElement('canvas');cv.width=96;cv.height=72;cv.getContext('2d').drawImage(v,0,0,96,72);foto=cv.toDataURL('image/jpeg',0.5)}catch(e){foto=''}rostoOk()},2200)}).catch(()=>{document.getElementById('camBox').innerHTML='<div class="card mut">Câmera indisponível: rosto simulado.</div>';setTimeout(rostoOk,1200)});
+  }else{document.getElementById('camBox').innerHTML='<div class="card mut">Câmera indisponível: rosto simulado.</div>';setTimeout(rostoOk,1200)}
+  setTimeout(()=>{if(foto===null&&document.getElementById('okBater')){document.getElementById('camBox').innerHTML='<div class="card mut">Câmera sem resposta: rosto simulado.</div>';rostoOk()}},8000);
+  // gps
+  function gpsSim(fora){
+    const f=cercasDe(c)[0]||{lat:-3.119,lng:-60.0217,raio:150};const d=fora?f.raio+400+Math.random()*600:Math.random()*f.raio*0.6,ang=Math.random()*6.283;
+    pos={lat:f.lat+d*Math.cos(ang)/111000,lng:f.lng+d*Math.sin(ang)/(111000*Math.cos(f.lat*Math.PI/180))};gpsTipo='simulada';
+    document.getElementById('simBox').innerHTML='<button class="btn sec sm" type="button" id="simFora">'+(fora?'Simular: voltei para dentro da empresa':'Simular: estou fora da empresa')+'</button>';
+    document.getElementById('simFora').onclick=()=>gpsSim(!fora);mostraGps()}
+  function mostraGps(){
+    const av=avaliaCerca(c,pos.lat,pos.lng);pos.av=av;pos.dist=av.dist;pos.bloq=!av.dentro&&S.cercaModo==='bloquear'&&!c.externo;
+    const dd=av.dist>1000?(av.dist/1000).toFixed(1)+' km':av.dist+' m';
+    document.getElementById('d2').className='dot '+(av.dentro?'ok':'er');
+    document.getElementById('t2').textContent=(gpsTipo==='real'?'GPS do aparelho: ':'GPS simulado: ')+(av.dentro?'dentro da cerca virtual “'+av.cerca+'” ('+dd+' do centro).':'FORA das cercas (a '+dd+' de “'+av.cerca+'”). '+(pos.bloq?'Neste modo o ponto não pode ser registrado fora da cerca.':c.externo?'Trabalho externo: permitido.':'O ponto será registrado com alerta ao RH.'));pronto()}
+  if(navigator.geolocation){navigator.geolocation.getCurrentPosition(p=>{pos={lat:p.coords.latitude,lng:p.coords.longitude};gpsTipo='real';mostraGps();document.getElementById('simBox').innerHTML='<button class="btn sec sm" type="button" id="simDentro">Usar posição simulada dentro da empresa (para a demonstração)</button>';document.getElementById('simDentro').onclick=()=>gpsSim(false)},()=>gpsSim(false),{timeout:6000,maximumAge:60000})}else gpsSim(false);
+  document.getElementById('okBater').onclick=()=>{
+    const av=pos.av;const b={id:S.nid.b++,colab:c.id,ts:new Date().toISOString(),tipo,origem:'app',gps:gpsTipo,dist:av.dist,foto:foto||'',lat:+pos.lat.toFixed(5),lng:+pos.lng.toFixed(5),cerca:av.cerca,fora:!av.dentro};
+    S.batidas.push(b);log(c.nome,'Bateu ponto: '+TIPOS[tipo]+' ('+hhmm(b.ts)+', '+(av.dentro?'dentro da cerca '+av.cerca:'FORA da cerca, alerta ao RH')+')');
+    if(!av.dentro&&!c.externo)S.notifs.unshift({id:S.nid.n++,colab:-1,txt:'Alerta de cerca: '+c.nome+' bateu '+TIPOS[tipo].toLowerCase()+' fora da cerca virtual às '+hhmm(b.ts)+'.',em:ymd(new Date())});
+    save();fechaModal();comprovante(b,c,true);render()};
+}
+async function comprovante(b,c,novo){
+  const emp=S.empresas.find(e=>e.id===c.emp)||{};const d=new Date(b.ts),off=-d.getTimezoneOffset();
+  const fuso='GMT '+(off<0?'-':'+')+p2(Math.floor(Math.abs(off)/60))+':'+p2(Math.abs(off)%60);
+  const hms=p2(d.getHours())+':'+p2(d.getMinutes())+':'+p2(d.getSeconds());
+  const id=await idMarc(b,c);
+  const local=b.origem==='relogio'?'Relógio de ponto'+(b.met?' ('+esc(b.met)+')':''):b.origem==='ajuste'?'Ajuste aprovado pelo RH':(b.fora?'⚠ Fora da cerca virtual (a '+b.dist+' m de “'+esc(b.cerca)+'”)':'✔ Dentro da cerca virtual “'+esc(b.cerca)+'”');
+  const r=(l,v)=>`<div class="cp-l">${l}</div><div class="cp-v">${v}</div>`;
+  document.getElementById('modal').innerHTML=`<div class="modal"><div>${novo?'<h3 style="margin-top:0;color:var(--verde)">✔ Ponto registrado</h3>':'<h3 style="margin-top:0">Comprovante de marcação</h3>'}
+  <div class="cupom"><div class="cp-g"><div>${r('Data',dtBR(ymd(d)))}</div><div>${r('Horário',hms)}</div><div>${r('Fuso',fuso)}</div></div>
+  ${r('Colaborador',esc(c.nome.toUpperCase()))}${r('CPF',esc(c.cpf||'***.***.***-**'))}${r('Empresa',esc((emp.nome||'').toUpperCase()))}${r('CNPJ',esc(emp.cnpj||''))}
+  ${r('Tipo da marcação',TIPOS[b.tipo])}${r('Local',local)}${r('NSR (nº sequencial de registro)',nsr(b))}
+  <div class="cp-l">Identificação da marcação</div><div class="cp-id">${id}</div>
+  ${b.foto?`<img src="${b.foto}" style="width:72px;border-radius:8px;margin-top:8px">`:''}
+  <div class="cp-f">ÁGAPE PONTO · comprovante de demonstração (modelo inspirado na Portaria 671/2021)</div></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec" style="flex:1" onclick="document.body.classList.add('imp-comp');window.print();document.body.classList.remove('imp-comp')">🖨 Imprimir / PDF</button>
+  ${navigator.share?`<button class="btn sec" style="flex:1" id="cpShare">↗ Compartilhar</button>`:''}<button class="btn" style="flex:1" onclick="fechaModal()">Fechar</button></div></div></div>`;
+  const sh=document.getElementById('cpShare');if(sh)sh.onclick=()=>navigator.share({title:'Comprovante de marcação',text:'Comprovante '+nsr(b)+' – '+c.nome+' – '+TIPOS[b.tipo]+' '+dtBR(ymd(d))+' '+hms+' – ID '+id}).catch(()=>{});
+}
+
+/* ---------- RH ---------- */
+const RHM=[['dashboard','📊 Dashboard'],['colabs','👥 Colaboradores'],['empresas','🏢 Empresas'],['escalas','🗓 Escalas'],['banco','⏳ Banco de horas'],['atestados','📄 Atestados'],['ajustes','✏️ Ajuste de ponto'],['marcacoes','🧾 Marcações'],['cercas','📍 Cercas virtuais'],['equip','🕒 Equipamentos'],['relat','🧾 Relatórios e folha'],['audit','🔍 Auditoria']];
+function renderRh(){
+  const pend=S.atestados.filter(a=>a.status==='Pendente').length+S.ajustes.filter(a=>a.status==='Pendente').length;
+  const side=RHM.map(([k,l])=>`<button class="${rhTela===k?'on':''}" data-act="rh" data-t="${k}">${l}${(k==='atestados'&&S.atestados.some(a=>a.status==='Pendente'))||(k==='ajustes'&&S.ajustes.some(a=>a.status==='Pendente'))?' 🔴':''}</button>`).join('');
+  return `<div class="rh"><div class="side">${side}<div class="mut" style="padding:8px 10px">${pend} pendência(s)</div></div><div class="main">${rhConteudo()}</div></div>`;
+}
+function rhConteudo(){
+  const hoje=new Date();
+  if(rhTela==='dashboard'){
+    const st=S.colabs.map(c=>({c,s:statusHoje(c)}));const n=x=>st.filter(e=>e.s.s===x).length;
+    return `<h2>Dashboard de hoje · ${dtBR(ymd(hoje))}</h2><div class="kpis">
+    <div class="kpi t-ok"><b>${n('Presente')}</b>Presentes</div><div class="kpi t-am"><b>${n('Atrasado')}</b>Atrasados</div><div class="kpi t-no"><b>${n('Ausente')}</b>Ausentes</div><div class="kpi t-cz"><b>${n('Folga')+n('Atestado')+n('Aguardando')}</b>Folga, atestado ou aguardando</div></div>
+    <table><tr><th>Colaborador</th><th>Setor</th><th>Escala</th><th>Situação</th><th>Entrada</th><th>Origem</th></tr>${st.map(e=>`<tr><td>${esc(e.c.nome)}</td><td>${esc(e.c.setor)}</td><td>${e.c.escala}</td><td><span class="tag ${e.s.cls}">${e.s.s}</span></td><td>${e.s.ent||'—'}</td><td>${e.s.o?(e.s.o==='relogio'?'Relógio':'Celular'):'—'}</td></tr>`).join('')}</table>
+    <div class="mut" style="margin-top:8px">Tolerância de 10 minutos sobre o horário de entrada da escala. Ponto do relógio e do celular aparecem juntos.</div>
+    ${(()=>{const fh=S.batidas.filter(b=>b.fora&&ymd(new Date(b.ts))===ymd(hoje)&&!(colab(b.colab)||{}).externo).length;return fh?`<div class="card" style="border-color:var(--amarelo);background:#fff8ee;margin-top:10px">📍 <b>${fh}</b> batida(s) hoje fora da cerca virtual. <button class="btn sec sm" data-act="rh" data-t="cercas">Ver cercas</button></div>`:''})()}
+    <h3 style="margin-top:14px">Frequência por setor (hoje)</h3>${(()=>{const set={};st.forEach(e=>{const k=e.c.setor;set[k]=set[k]||{t:0,p:0};if(e.s.s!=='Folga'&&e.s.s!=='Atestado'){set[k].t++;if(e.s.s==='Presente'||e.s.s==='Atrasado')set[k].p++}});return Object.keys(set).filter(k=>set[k].t).map(k=>{const pc=Math.round(100*set[k].p/set[k].t);return `<div style="font-size:13px">${esc(k)} <span class="mut">${set[k].p}/${set[k].t}</span></div><div class="bar"><i style="width:${pc}%"></i></div>`}).join('')||'<div class="mut">Ninguém escalado hoje.</div>'})()}`;
+  }
+  if(rhTela==='colabs'){
+    return `<h2>Colaboradores</h2><table><tr><th>Mat.</th><th>Nome</th><th>Cargo</th><th>Setor</th><th>Escala</th><th>Empresa</th><th title="Trabalho externo: pode bater ponto fora da cerca">Externo</th></tr>${S.colabs.map(c=>`<tr><td>${c.mat}</td><td>${esc(c.nome)}</td><td>${esc(c.cargo)}</td><td>${esc(c.setor)}</td><td>${c.escala}</td><td>${esc((S.empresas.find(e=>e.id===c.emp)||{}).nome||'')}</td><td><input type="checkbox" class="extChk" data-id="${c.id}" ${c.externo?'checked':''} style="width:auto;margin:0"></td></tr>`).join('')}</table>
+    <h3>Novo colaborador</h3><div class="row"><div><label>Nome</label><input id="cNome"></div><div><label>Matrícula</label><input id="cMat"></div><div><label>Cargo</label><input id="cCargo"></div><div><label>Setor</label><input id="cSetor"></div>
+    <div><label>Escala</label><select id="cEsc">${Object.keys(ESC).map(k=>`<option>${k}</option>`).join('')}</select></div><div><label>Empresa</label><select id="cEmp">${S.empresas.map(e=>`<option value="${e.id}">${esc(e.nome)}</option>`).join('')}</select></div></div><button class="btn" data-act="novoColab">Cadastrar</button>`;
+  }
+  if(rhTela==='empresas'){
+    return `<h2>Empresas (vários CNPJs)</h2><table><tr><th>Empresa</th><th>CNPJ</th><th>Colaboradores</th></tr>${S.empresas.map(e=>`<tr><td>${esc(e.nome)}</td><td>${esc(e.cnpj)}</td><td>${S.colabs.filter(c=>c.emp===e.id).length}</td></tr>`).join('')}</table>
+    <h3>Nova empresa</h3><div class="row"><div><label>Razão social</label><input id="eNome"></div><div><label>CNPJ</label><input id="eCnpj" placeholder="00.000.000/0000-00"></div></div><button class="btn" data-act="novaEmp">Cadastrar</button>`;
+  }
+  if(rhTela==='escalas'){
+    const desc={'5x2':'Segunda a sexta, 8 h por dia','6x1':'Segunda a sábado, 7 h 20 min por dia (44 h por semana)','12x36':'12 h de trabalho e 36 h de descanso (dias alternados)'};
+    return `<h2>Escalas</h2>${Object.keys(ESC).map(k=>`<div class="card"><h3>${k}</h3><div class="mut">${desc[k]} · jornada diária líquida ${mm(ESC[k].d)}</div>${S.colabs.filter(c=>c.escala===k).map(c=>`<span class="tag t-az" style="margin:2px">${esc(c.nome)}</span>`).join('')||'<span class="mut">Ninguém nesta escala</span>'}</div>`).join('')}
+    <div class="card"><h3>Escala personalizada</h3><div class="mut">Na versão completa: o RH define dias, horários, intervalos e tolerâncias para cada grupo.</div></div>`;
+  }
+  if(rhTela==='banco'){
+    return `<h2>Banco de horas</h2><table><tr><th>Colaborador</th><th>Escala</th><th>Saldo</th><th>Horas extras (21 dias)</th></tr>${S.colabs.map(c=>{const t=bancoTotal(c);let ex=0;for(let k=1;k<=21;k++){const s=saldoDia(c,ymd(addDias(hoje,-k)));if(s>0)ex+=s}return `<tr><td>${esc(c.nome)}</td><td>${c.escala}</td><td class="${t>=0?'pos':'neg'}">${sg(t)} h</td><td>${mm(ex)}</td></tr>`}).join('')}</table>
+    <div class="mut" style="margin-top:8px">Demonstração: extras = tempo trabalhado acima da jornada do dia. Na versão real: adicional de 50% ou 100%, acordo coletivo e limites da CLT.</div>`;
+  }
+  if(rhTela==='atestados'){
+    return `<h2>Atestados</h2>${S.atestados.map(a=>{const c=colab(a.colab);return `<div class="card"><b>${esc(c.nome)}</b> · ${esc(a.motivo)} <span class="tag ${a.status==='Aprovado'?'t-ok':a.status==='Recusado'?'t-no':'t-am'}">${a.status}</span><div class="mut">${dtBR(a.ini)} · ${a.dias} dia(s) · arquivo: ${esc(a.arq)}</div>${a.status==='Pendente'?`<button class="btn ok sm" data-act="decAtest" data-id="${a.id}" data-d="Aprovado">Aprovar</button> <button class="btn no sm" data-act="decAtest" data-id="${a.id}" data-d="Recusado">Recusar</button>`:''}</div>`}).join('')||'<div class="mut">Nenhum atestado.</div>'}`;
+  }
+  if(rhTela==='ajustes'){
+    return `<h2>Ajuste de ponto</h2>${S.ajustes.map(a=>{const c=colab(a.colab);return `<div class="card"><b>${esc(c.nome)}</b> · ${TIPOS[a.tipo]} em ${dtBR(a.data)} às ${a.hora} <span class="tag ${a.status==='Aprovado'?'t-ok':a.status==='Recusado'?'t-no':'t-am'}">${a.status}</span><div class="mut">${esc(a.just)}</div>${a.status==='Pendente'?`<button class="btn ok sm" data-act="decAjuste" data-id="${a.id}" data-d="Aprovado">Aprovar</button> <button class="btn no sm" data-act="decAjuste" data-id="${a.id}" data-d="Recusado">Recusar</button>`:''}</div>`}).join('')||'<div class="mut">Nenhuma solicitação.</div>'}<div class="mut">Toda aprovação ou recusa fica registrada na Auditoria.</div>`;
+  }
+  if(rhTela==='equip'){
+    return `<h2>Equipamentos (relógios de ponto)</h2>${S.equip.map(q=>`<div class="card"><h3>${esc(q.nome)} <span class="tag t-cz">Simulador</span> <span class="tag ${q.online?'t-ok':'t-am'}">${q.online?'Online':'Offline'}</span></h3><div class="mut">${esc((S.empresas.find(e=>e.id===q.emp)||{}).nome)} · ${esc(q.metodos)}<br>Última sincronização: ${hhmm(q.ult)} · ${q.fila.length} batida(s) na fila</div>
+    <button class="btn sec sm" data-act="eqToggle" data-id="${q.id}">${q.online?'Simular queda de internet':'Voltar online'}</button> ${q.fila.length&&q.online?`<button class="btn sm" data-act="eqSync" data-id="${q.id}">Sincronizar ${q.fila.length} batida(s)</button>`:''}</div>`).join('')}
+    <h3>Simular batida no relógio</h3><div class="row"><div><label>Colaborador</label><select id="rColab">${S.colabs.map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join('')}</select></div><div><label>Equipamento</label><select id="rEq">${S.equip.map(q=>`<option value="${q.id}">${esc(q.nome)}</option>`).join('')}</select></div>
+    <div><label>Identificação</label><select id="rMet"><option>Facial</option><option>Crachá</option><option>QR Code</option><option>Matrícula</option><option>Biometria digital</option></select></div></div><button class="btn" data-act="eqBater">Registrar no relógio</button>
+    <div class="mut" style="margin-top:6px">Se o relógio estiver offline, a batida entra na fila com o horário real e sobe quando voltar a internet. A batida aparece no mesmo sistema do celular.</div>`;
+  }
+  if(rhTela==='marcacoes'){
+    const L=S.batidas.filter(b=>marcFiltro==='todas'||b.origem===marcFiltro).sort((a,b)=>a.ts<b.ts?1:-1).slice(0,60);
+    return `<h2>Marcações (celular e relógio no mesmo lugar)</h2><div class="row no-print"><div><label>Origem</label><select id="marcFiltro">${[['todas','Todas'],['app','Celular'],['relogio','Relógio de ponto'],['ajuste','Ajustes do RH']].map(([k,l])=>`<option value="${k}" ${marcFiltro===k?'selected':''}>${l}</option>`).join('')}</select></div></div>
+    <table><tr><th>Quando</th><th>Colaborador</th><th>Evento</th><th>Origem</th><th>Local</th><th></th></tr>${L.map(b=>{const c=colab(b.colab);return `<tr><td>${dtBR(ymd(new Date(b.ts)))} ${hhmm(b.ts)}</td><td>${esc(c.nome)}</td><td>${TIPOS[b.tipo]}</td><td><span class="tag ${b.origem==='relogio'?'t-az':b.origem==='ajuste'?'t-cz':'t-ok'}">${b.origem==='relogio'?'Relógio':b.origem==='ajuste'?'Ajuste':'Celular'}</span></td><td>${b.origem!=='app'?'—':b.fora?'<span class="tag t-am">Fora da cerca</span>':'<span class="tag t-ok">Dentro</span>'}</td><td><button class="btn sec sm no-print" data-act="comp" data-id="${b.id}">Comprovante</button></td></tr>`}).join('')}</table>`;
+  }
+  if(rhTela==='cercas'){
+    const alertas=S.notifs.filter(n=>n.colab===-1).slice(0,5);
+    const fora=S.batidas.filter(b=>b.fora&&b.origem==='app').sort((a,b)=>a.ts<b.ts?1:-1);
+    const foraN=fora.filter(b=>!(colab(b.colab)||{}).externo);
+    return `<h2>Cercas virtuais</h2>
+    <div class="card"><h3>Regra para bater ponto pelo celular</h3><select id="modoCerca">${Object.keys(MODOS).map(k=>`<option value="${k}" ${S.cercaModo===k?'selected':''}>${MODOS[k]}</option>`).join('')}</select>
+    <div class="mut">Quem trabalha na rua (motorista, vendedor) pode ser marcado como “Externo” na tela Colaboradores e bate ponto em qualquer lugar.</div></div>
+    <div class="card"><h3>Mapa (últimos 14 dias)</h3>${mapaCercas()}</div>
+    <h3>Cercas cadastradas</h3><table><tr><th>Cerca</th><th>Empresa</th><th>Centro (lat, lng)</th><th>Raio</th><th>Status</th><th></th></tr>${S.cercas.map(f=>`<tr><td><b>${esc(f.nome)}</b></td><td>${esc((S.empresas.find(e=>e.id===f.emp)||{}).nome||'')}</td><td>${f.lat.toFixed(5)}, ${f.lng.toFixed(5)}</td><td>${f.raio} m</td><td><button class="btn sec sm" data-act="cercaTog" data-id="${f.id}">${f.ativa?'Ativa':'Desativada'}</button></td><td><button class="btn no sm" data-act="cercaDel" data-id="${f.id}">Remover</button></td></tr>`).join('')}</table>
+    <div class="card"><h3>Nova cerca virtual</h3><div class="row"><div><label>Nome</label><input id="fNome" placeholder="Ex.: Unidade Zona Norte"></div><div><label>Empresa</label><select id="fEmp">${S.empresas.map(e=>`<option value="${e.id}">${esc(e.nome)}</option>`).join('')}</select></div></div>
+    <div class="row"><div><label>Latitude</label><input id="fLat" placeholder="-3.11900"></div><div><label>Longitude</label><input id="fLng" placeholder="-60.02170"></div><div><label>Raio (metros)</label><input id="fRaio" type="number" value="150" min="20" max="5000"></div></div>
+    <button class="btn sec" data-act="cercaLoc">📍 Usar minha localização atual</button> <button class="btn" data-act="cercaNova">Cadastrar cerca</button></div>
+    <h3>Batidas fora da cerca <span class="tag t-am">${foraN.length} com alerta</span> <span class="tag t-cz">${fora.length-foraN.length} de trabalho externo</span></h3>
+    ${fora.length?`<table><tr><th>Quando</th><th>Colaborador</th><th>Evento</th><th>Cerca mais próxima</th><th>Distância</th><th>Situação</th></tr>${fora.slice(0,15).map(b=>{const c=colab(b.colab);return `<tr><td>${dtBR(ymd(new Date(b.ts)))} ${hhmm(b.ts)}</td><td>${esc(c.nome)}</td><td>${TIPOS[b.tipo]}</td><td>${esc(b.cerca)}</td><td>${b.dist>1000?(b.dist/1000).toFixed(1)+' km':b.dist+' m'}</td><td>${c.externo?'<span class="tag t-cz">Trabalho externo</span>':'<span class="tag t-am">Alerta ao RH</span>'}</td></tr>`}).join('')}</table>`:'<div class="mut">Nenhuma batida fora da cerca.</div>'}
+    ${alertas.length?`<h3>Alertas recentes</h3>${alertas.map(a=>`<div class="card">${esc(a.txt)}<div class="mut">${dtBR(a.em)}</div></div>`).join('')}`:''}`;
+  }
+  if(rhTela==='relat'){
+    return `<h2>Relatórios e folha de pagamento</h2><div class="card"><h3>Resumo do mês (${MESES[hoje.getMonth()]})</h3><table id="tabRel"><tr><th>Mat.</th><th>Colaborador</th><th>Horas trabalhadas</th><th>Horas esperadas</th><th>Extras</th><th>Faltas (dias)</th></tr>${relLinhas().map(r=>`<tr><td>${r.mat}</td><td>${esc(r.nome)}</td><td>${mm(r.tr)}</td><td>${mm(r.ex)}</td><td>${mm(r.extras)}</td><td>${r.faltas}</td></tr>`).join('')}</table></div>
+    <div class="no-print"><button class="btn" data-act="csv">⬇ Exportar para Excel (CSV)</button> <button class="btn sec" data-act="csvFolha">⬇ Exportar para folha de pagamento</button> <button class="btn sec" onclick="window.print()">🖨 Imprimir / salvar em PDF</button></div>
+    <div class="mut" style="margin-top:6px">O CSV abre no Excel. A integração direta com a folha (Domínio, Totvs, etc.) é feita na versão completa.</div>`;
+  }
+  if(rhTela==='audit'){
+    return `<h2>Auditoria</h2><table><tr><th>Quando</th><th>Quem</th><th>Operação</th></tr>${S.audit.slice(0,60).map(a=>`<tr><td>${dtBR(ymd(new Date(a.ts)))} ${hhmm(a.ts)}</td><td>${esc(a.quem)}</td><td>${esc(a.acao)}</td></tr>`).join('')}</table>`;
+  }
+  return '';
+}
+function mapaCercas(){
+  const W=620,H=340,fs=S.cercas.filter(f=>f.ativa),lim=ymd(addDias(new Date(),-14));
+  const pts=S.batidas.filter(b=>b.lat!=null&&b.origem==='app'&&ymd(new Date(b.ts))>=lim);
+  if(!fs.length&&!pts.length)return '<div class="mut">Sem cercas ativas.</div>';
+  let a=90,A=-90,o=180,O=-180;
+  const ext=(la,lo,rm)=>{const dLa=rm/111000,dLo=rm/(111000*Math.cos(la*Math.PI/180));a=Math.min(a,la-dLa);A=Math.max(A,la+dLa);o=Math.min(o,lo-dLo);O=Math.max(O,lo+dLo)};
+  fs.forEach(f=>ext(f.lat,f.lng,f.raio*1.5));
+  pts.forEach(b=>{if(fs.some(f=>dist(f.lat,f.lng,b.lat,b.lng)<f.raio+350))ext(b.lat,b.lng,15)});
+  const kx=111000*Math.cos(((a+A)/2)*Math.PI/180),ky=111000,wm=(O-o)*kx,hm=(A-a)*ky,s=Math.min((W-24)/wm,(H-24)/hm),ox=(W-wm*s)/2,oy=(H-hm*s)/2;
+  const X=lo=>(ox+(lo-o)*kx*s).toFixed(1),Y=la=>(oy+(A-la)*ky*s).toFixed(1);
+  let svg='';for(let i=1;i<6;i++)svg+=`<line x1="${W/6*i}" y1="0" x2="${W/6*i}" y2="${H}" stroke="#d3e2dc" stroke-width="1"/>`;for(let i=1;i<4;i++)svg+=`<line x1="0" y1="${H/4*i}" x2="${W}" y2="${H/4*i}" stroke="#d3e2dc" stroke-width="1"/>`;
+  fs.forEach(f=>{const cor=f.emp===1?'#13a77a':'#c9a227';svg+=`<circle cx="${X(f.lng)}" cy="${Y(f.lat)}" r="${(f.raio*s).toFixed(1)}" fill="${cor}" fill-opacity=".2" stroke="${cor}" stroke-width="2"/><text x="${X(f.lng)}" y="${(+Y(f.lat)-f.raio*s-6).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="700" fill="#103e35">${esc(f.nome)}</text>`});
+  const cl=(v,m)=>Math.max(8,Math.min(m-8,v));
+  pts.forEach(b=>{svg+=`<circle cx="${cl(+X(b.lng),W).toFixed(1)}" cy="${cl(+Y(b.lat),H).toFixed(1)}" r="3.6" fill="${b.fora?'#e67e22':'#087e61'}" stroke="#fff" stroke-width="1"/>`});
+  const barM=wm*s>350?100:50,barPx=barM*s;svg+=`<line x1="14" y1="${H-14}" x2="${14+barPx}" y2="${H-14}" stroke="#103e35" stroke-width="3"/><text x="14" y="${H-20}" font-size="11" fill="#103e35">${barM} m</text>`;
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;background:#eef5f2;border-radius:12px;border:1px solid var(--bd)">${svg}</svg><div class="mut" style="margin-top:4px">● verde = batida dentro da cerca · ● laranja = batida fora da cerca · círculos = cercas ativas</div>`;
+}
+function relLinhas(){
+  const hoje=new Date(),ini=new Date(hoje.getFullYear(),hoje.getMonth(),1),out=[];
+  for(const c of S.colabs){let tr=0,ex=0,extras=0,faltas=0;
+    for(let d=new Date(ini);ymd(d)<ymd(hoje);d=addDias(d,1)){const ds=ymd(d),t=trabalhado(c,ds,false),e=esperado(c,ds);tr+=t;ex+=e;if(t>e)extras+=t-e;if(e>0&&!doDia(c,ds).length)faltas++}
+    out.push({mat:c.mat,nome:c.nome,tr,ex,extras,faltas})}
+  return out;
+}
+function baixar(nome,linhas){const csv='﻿'+linhas.map(l=>l.join(';')).join(String.fromCharCode(10));const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download=nome;a.click()}
+
+/* ---------- eventos ---------- */
+document.addEventListener('click',ev=>{
+  const t=ev.target.closest('[data-act]');if(!t)return;const a=t.dataset.act,c=colab(S.me);
+  if(a==='tela'){tela=t.dataset.t;render()}
+  else if(a==='bater'){abrirBater(t.dataset.t)}
+  else if(a==='mes'){mesOff=Math.min(0,mesOff+Number(t.dataset.n));render()}
+  else if(a==='enviarAtestado'){
+    const ini=document.getElementById('atIni').value,dias=+document.getElementById('atDias').value||1,mot=document.getElementById('atMot').value.trim(),f=document.getElementById('atArq').files[0];
+    if(!mot){alert('Escreva o motivo.');return}
+    S.atestados.push({id:S.nid.a++,colab:c.id,ini,dias,motivo:mot,arq:f?f.name:'atestado.pdf',status:'Pendente',em:ymd(new Date())});log(c.nome,'Enviou atestado ('+mot+')');save();alert('Atestado enviado ao RH.');render()}
+  else if(a==='enviarAjuste'){
+    const data=document.getElementById('ajData').value,tipo=document.getElementById('ajTipo').value,hora=document.getElementById('ajHora').value,just=document.getElementById('ajJust').value.trim();
+    if(!data||!hora||!just){alert('Preencha o dia, o horário e a justificativa.');return}
+    S.ajustes.push({id:S.nid.j++,colab:c.id,data,tipo,hora,just,status:'Pendente',em:ymd(new Date())});log(c.nome,'Solicitou correção de ponto ('+TIPOS[tipo]+' em '+dtBR(data)+')');save();alert('Solicitação enviada ao RH.');render()}
+  else if(a==='holerite'){
+    document.getElementById('modal').innerHTML=`<div class="modal"><div><h3 style="margin-top:0">Contracheque – ${esc(t.dataset.m)}</h3><div class="mut">${esc(c.nome)} · mat. ${c.mat}<br>EXEMPLO FICTÍCIO</div>
+    <table><tr><th>Descrição</th><th>Valor</th></tr><tr><td>Salário base</td><td>R$ ${c.sal.toLocaleString('pt-BR',{minimumFractionDigits:2})}</td></tr><tr><td>Descontos (INSS/IRRF – exemplo)</td><td>– R$ ${(c.sal*0.12).toLocaleString('pt-BR',{minimumFractionDigits:2})}</td></tr><tr><td><b>Líquido</b></td><td><b>R$ ${liq(c).toLocaleString('pt-BR',{minimumFractionDigits:2})}</b></td></tr></table><button class="btn" style="width:100%;margin-top:8px" onclick="fechaModal()">Fechar</button></div></div>`}
+  else if(a==='rh'){rhTela=t.dataset.t;render()}
+  else if(a==='novoColab'){
+    const nome=document.getElementById('cNome').value.trim(),mat=document.getElementById('cMat').value.trim();if(!nome||!mat){alert('Informe nome e matrícula.');return}
+    S.colabs.push({id:S.nid.c++,nome,mat,cargo:document.getElementById('cCargo').value.trim(),setor:document.getElementById('cSetor').value.trim(),escala:document.getElementById('cEsc').value,emp:+document.getElementById('cEmp').value,sal:3000,saldoIni:0,externo:false,cpf:'***.'+(100+S.nid.c*37)+'.'+(200+S.nid.c*53)+'-**'});log('RH','Cadastrou colaborador '+nome);save();render()}
+  else if(a==='novaEmp'){
+    const nome=document.getElementById('eNome').value.trim(),cnpj=document.getElementById('eCnpj').value.trim();if(!nome||!cnpj){alert('Informe nome e CNPJ.');return}
+    S.empresas.push({id:S.nid.e++,nome,cnpj});log('RH','Cadastrou empresa '+nome);save();render()}
+  else if(a==='decAtest'){
+    const x=S.atestados.find(z=>z.id==t.dataset.id);x.status=t.dataset.d;S.notifs.unshift({id:S.nid.n++,colab:x.colab,txt:'Seu atestado ('+x.motivo+') foi '+x.status.toLowerCase()+'.',em:ymd(new Date())});log('RH',x.status+' atestado de '+colab(x.colab).nome);save();render()}
+  else if(a==='decAjuste'){
+    const x=S.ajustes.find(z=>z.id==t.dataset.id);x.status=t.dataset.d;
+    if(x.status==='Aprovado'){const [h,m]=x.hora.split(':').map(Number);S.batidas.push({id:S.nid.b++,colab:x.colab,ts:mk(x.data,h*60+m),tipo:x.tipo,origem:'ajuste',gps:'—',dist:0,cerca:'—',fora:false})}
+    S.notifs.unshift({id:S.nid.n++,colab:x.colab,txt:'Sua correção de ponto de '+dtBR(x.data)+' foi '+x.status.toLowerCase()+'.',em:ymd(new Date())});log('RH',x.status+' ajuste de ponto de '+colab(x.colab).nome+' ('+dtBR(x.data)+')');save();render()}
+  else if(a==='eqToggle'){const q=S.equip.find(z=>z.id==t.dataset.id);q.online=!q.online;if(q.online)q.ult=new Date().toISOString();log('Sistema',q.nome+(q.online?' voltou online':' ficou offline'));save();render()}
+  else if(a==='eqSync'){const q=S.equip.find(z=>z.id==t.dataset.id);const n=q.fila.length;for(const b of q.fila){b.id=S.nid.b++;S.batidas.push(b)}q.fila=[];q.ult=new Date().toISOString();log('Sistema','Sincronizadas '+n+' batida(s) do '+q.nome);save();render()}
+  else if(a==='eqBater'){
+    const cid=+document.getElementById('rColab').value,q=S.equip.find(z=>z.id==document.getElementById('rEq').value),met=document.getElementById('rMet').value,cc=colab(cid),px=proxTipo(cc);
+    if(!px){alert(cc.nome+' já completou as 4 batidas de hoje.');return}
+    const b={id:0,colab:cid,ts:new Date().toISOString(),tipo:px,origem:'relogio',gps:'—',dist:0,cerca:'—',fora:false,met};
+    if(q.online){b.id=S.nid.b++;S.batidas.push(b);q.ult=b.ts}else q.fila.push(b);
+    log('Relógio','Batida de '+cc.nome+' ('+TIPOS[px]+', '+met+') em '+q.nome+(q.online?'':' – guardada offline'));save();render()}
+  else if(a==='comp'){const b=S.batidas.find(z=>z.id==t.dataset.id);if(b)comprovante(b,colab(b.colab),false)}
+  else if(a==='cercaTog'){const f=S.cercas.find(z=>z.id==t.dataset.id);f.ativa=!f.ativa;log('RH',(f.ativa?'Ativou':'Desativou')+' a cerca '+f.nome);save();render()}
+  else if(a==='cercaDel'){const f=S.cercas.find(z=>z.id==t.dataset.id);if(confirm('Remover a cerca “'+f.nome+'”?')){S.cercas=S.cercas.filter(z=>z!==f);log('RH','Removeu a cerca '+f.nome);save();render()}}
+  else if(a==='cercaLoc'){
+    if(!navigator.geolocation){alert('Este navegador não informa a localização.');return}
+    navigator.geolocation.getCurrentPosition(p=>{document.getElementById('fLat').value=p.coords.latitude.toFixed(5);document.getElementById('fLng').value=p.coords.longitude.toFixed(5)},()=>alert('Não consegui pegar a localização. Permita o acesso à localização no navegador ou digite as coordenadas.'),{timeout:8000})}
+  else if(a==='cercaNova'){
+    const nome=document.getElementById('fNome').value.trim(),lat=parseFloat(document.getElementById('fLat').value.replace(',','.')),lng=parseFloat(document.getElementById('fLng').value.replace(',','.')),raio=+document.getElementById('fRaio').value;
+    if(!nome||isNaN(lat)||isNaN(lng)||!(raio>=20)){alert('Informe o nome, a latitude, a longitude e um raio de pelo menos 20 metros.');return}
+    S.cercas.push({id:S.nid.f++,nome,emp:+document.getElementById('fEmp').value,lat,lng,raio,ativa:true});log('RH','Cadastrou a cerca virtual '+nome+' (raio '+raio+' m)');save();render()}
+  else if(a==='csv'){baixar('espelho_ponto.csv',[['Matrícula','Colaborador','Horas trabalhadas','Horas esperadas','Extras','Faltas (dias)']].concat(relLinhas().map(r=>[r.mat,r.nome,mm(r.tr),mm(r.ex),mm(r.extras),r.faltas])));log('RH','Exportou relatório (Excel)')}
+  else if(a==='csvFolha'){baixar('folha_exportacao.csv',[['Matrícula','Colaborador','Horas normais','Horas extras','Faltas (dias)']].concat(relLinhas().map(r=>[r.mat,r.nome,mm(Math.min(r.tr,r.ex)),mm(r.extras),r.faltas])));log('RH','Exportou arquivo para a folha de pagamento')}
+});
+document.addEventListener('change',ev=>{const e=ev.target;
+  if(e.id==='trocaUser'){S.me=+e.value;tela='inicio';save();render()}
+  else if(e.id==='modoCerca'){S.cercaModo=e.value;log('RH','Regra de cerca alterada: '+MODOS[e.value]);save();render()}
+  else if(e.id==='marcFiltro'){marcFiltro=e.value;render()}
+  else if(e.classList&&e.classList.contains('extChk')){const c=colab(+e.dataset.id);c.externo=e.checked;log('RH',c.nome+(c.externo?' marcado como trabalho externo':' voltou a bater só dentro da cerca'));save()}
+});
+document.getElementById('bCol').onclick=()=>{view='col';render()};
+document.getElementById('bRh').onclick=()=>{view='rh';render()};
+document.getElementById('bRes').onclick=()=>{if(confirm('Voltar todos os dados para o exemplo inicial?')){S=seed();save();tela='inicio';render()}};
+function render(){
+  document.getElementById('bCol').className=view==='col'?'on':'';document.getElementById('bRh').className=view==='rh'?'on':'';
+  document.getElementById('app').innerHTML=view==='col'?renderCol():renderRh();
+  clearInterval(relogioTimer);const r=document.getElementById('rel');
+  if(r){const tick=()=>{const d=new Date();r.textContent=p2(d.getHours())+':'+p2(d.getMinutes())+':'+p2(d.getSeconds())};tick();relogioTimer=setInterval(tick,1000)}
+}
+load();
+(function(){const h=location.hash.replace('#','').split(':');if(h[0]==='rh'){view='rh';if(h[1])rhTela=h[1]}else if(h[0]==='col'&&h[1])tela=h[1]})();
+render();
+</script>
+</body>
+</html>
