@@ -502,5 +502,508 @@ load();
 (function(){const h=location.hash.replace('#','').split(':');if(h[0]==='rh'){view='rh';if(h[1])rhTela=h[1]}else if(h[0]==='col'&&h[1])tela=h[1]})();
 render();
 </script>
+<script>
+/* ÁGAPE COPILOT — Navegação Inteligente e Automação Operacional (demonstração).
+   O analista conversa, e o Copilot ABRE a tela certa já com os filtros preenchidos e EXECUTA tarefas (com confirmação e Auditoria).
+   Também tem regras de LGPD, memória da conversa e ferramentas.
+   Roda 100% no navegador, sem IA externa, sem planilha e sem conta. Os dados são os fictícios da demo.
+   Entra na demo como um segundo <script> (usa S, view, tela, rhTela, render, esc, statusHoje, bancoTotal... da página). */
+(function(){
+'use strict';
+if(window.__agente)return;
+const NOME=/RH/.test(document.title)?'Ágape RH 360':'Ágape Ponto';
+const TEM_RH=(typeof RHM!=='undefined')&&RHM.some(r=>r[0]==='adm');
+const CK=(typeof KEY!=='undefined'?KEY:'agape')+'.agente';
+let M={msgs:[],ctx:{colab:null,assunto:''}};
+try{const t=localStorage.getItem(CK);if(t)M=JSON.parse(t)}catch(e){}
+const guardar=()=>{try{M.msgs=M.msgs.slice(-40);localStorage.setItem(CK,JSON.stringify(M))}catch(e){}};
+
+/* ---------- utilidades ---------- */
+const n=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9\/\s]/g,' ').replace(/\s+/g,' ').trim();
+const tem=(q,re)=>re.test(q);
+const souRH=()=>view==='rh';
+const todos=()=>S.colabs.concat(S.desligados||[]);
+const eu=()=>todos().find(c=>c.id===S.me);
+const porId=id=>todos().find(c=>c.id===id);
+const primeiro=c=>c.nome.split(' ')[0];
+const dinheiro=v=>'R$ '+Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const tag=(t,cls)=>`<span class="tag ${cls||'t-cz'}">${esc(t)}</span>`;
+const NOME_AF={doenca:'Doença',acidente_trab:'Acidente de trabalho',acidente:'Acidente (fora do trabalho)',maternidade:'Maternidade'};
+const NOME_DEM={sem_justa:'Dispensa sem justa causa',pedido:'Pedido de demissão',acordo:'Acordo entre as partes',justa:'Dispensa por justa causa'};
+const ESCALA_TXT={'5x2':'5x2 (segunda a sexta)','6x1':'6x1 (seis dias de trabalho e um de folga)','12x36':'12x36 (12 h de trabalho e 36 h de descanso)'};
+
+/* ---------- feriados nacionais (Páscoa calculada) ---------- */
+function pascoa(a){const A=a%19,B=Math.floor(a/100),C=a%100,D=Math.floor(B/4),E=B%4,F=Math.floor((B+8)/25),G=Math.floor((B-F+1)/3),H=(19*A+B-D-G+15)%30,I=Math.floor(C/4),K=C%4,L=(32+2*E+2*I-H-K)%7,Mm=Math.floor((A+11*H+22*L)/451),mes=Math.floor((H+L-7*Mm+114)/31),dia=((H+L-7*Mm+114)%31)+1;return new Date(a,mes-1,dia,12)}
+function feriados(a){const f={};const fx=[['01-01','Confraternização Universal'],['04-21','Tiradentes'],['05-01','Dia do Trabalho'],['09-07','Independência do Brasil'],['10-12','Nossa Senhora Aparecida'],['11-02','Finados'],['11-15','Proclamação da República'],['11-20','Consciência Negra'],['12-25','Natal']];
+  fx.forEach(([d,nm])=>f[a+'-'+d]=nm);f[ymd(addDias(pascoa(a),-2))]='Sexta-feira Santa';return f}
+const nomeFeriado=ds=>feriados(+ds.slice(0,4))[ds]||null;
+
+/* ---------- catálogo de telas: "onde está?" ---------- */
+const TELAS=[
+ {v:'col',t:'inicio',r:'Início do app (bater ponto)',k:['bater ponto','registrar ponto','marcar ponto','bater o ponto','registrar a entrada','entrada','saida','almoco','relogio','iniciar jornada','ponto'],d:'Aqui ficam os botões de entrada, almoço e saída, com reconhecimento facial e cerca virtual.'},
+ {v:'col',t:'espelho',r:'Espelho de ponto',k:['espelho','espelho de ponto','folha de ponto','minhas horas','horas trabalhadas','horas do mes','meu mes'],d:'Mostra dia a dia o que foi trabalhado no mês.'},
+ {v:'col',t:'banco',r:'Banco de horas',k:['banco de horas','saldo de horas','horas extras','hora extra','compensacao','saldo'],d:'Seu saldo de horas e o histórico por dia.'},
+ {v:'col',t:'atestados',r:'Atestados',k:['atestado','enviar atestado','mandar atestado','licenca','consulta medica','falta justificada','medico','justificar falta'],d:'Envie o atestado (foto ou PDF) e acompanhe a aprovação do RH.'},
+ {v:'col',t:'correcao',r:'Corrigir ponto',k:['corrigir ponto','esqueci','esqueci de bater o ponto','esqueci de bater','esqueci o ponto','esqueci de registrar','batida faltando','errei','ajuste de ponto','pedir ajuste','solicitar ajuste','corrigir batida'],d:'Peça ao RH para ajustar uma batida esquecida, com justificativa.'},
+ {v:'col',t:'notifs',r:'Notificações',k:['notificacao','notificacoes','aviso','avisos','lembrete','alertas'],d:'Avisos do RH e lembretes de batida.'},
+ {v:'col',t:'holerites',r:'Contracheques',k:['contracheque','holerite','recibo de pagamento','pagamento','meu salario','folha de pagamento'],d:'Seus contracheques do mês.'},
+ {v:'col',t:'marcacoes',r:'Minhas marcações e comprovantes',k:['comprovante','comprovantes','minhas marcacoes','minhas marcacao','recibo de ponto','prova da batida','comprovante de ponto','nsr'],d:'Cada batida tem comprovante para ver, imprimir ou compartilhar.'},
+ {v:'rh',t:'dashboard',r:'Dashboard de hoje',k:['dashboard','painel','visao geral','quem esta presente','quem esta atrasado','atrasados','ausentes','presentes','hoje','frequencia'],d:'Presentes, atrasados, ausentes e frequência por setor.'},
+ {v:'rh',t:'colabs',r:'Colaboradores',k:['colaboradores','colaborador','funcionarios','funcionario','cadastro','cadastrar','lista de pessoas','equipe','matricula'],d:'Cadastro da equipe, com escala e empresa.'},
+ {v:'rh',t:'empresas',r:'Empresas',k:['empresas','empresa','cnpj','filial','filiais','matriz'],d:'Empresas e filiais atendidas.'},
+ {v:'rh',t:'escalas',r:'Escalas',k:['escala','escalas','jornada','turno','turnos','5x2','6x1','12x36','folga','folgas','calendario'],d:'Escalas de trabalho (5x2, 6x1, 12x36) e folgas.'},
+ {v:'rh',t:'banco',r:'Banco de horas (RH)',k:['banco de horas','saldo de horas','horas extras','hora extra','compensacao','saldo'],d:'Saldo de todos os colaboradores.'},
+ {v:'rh',t:'atestados',r:'Atestados (aprovação)',k:['atestado','atestados','aprovar atestado','aprovar atestados','licenca','justificar falta','faltas justificadas'],d:'Aprove ou recuse atestados enviados pelo app.'},
+ {v:'rh',t:'ajustes',r:'Ajuste de ponto (aprovação)',k:['ajuste','ajustes','ajuste de ponto','aprovar ajuste','aprovar ajustes','corrigir ponto','corrigir batida','batida esquecida','esqueceu de bater'],d:'Aprove ajustes de ponto pedidos pelos colaboradores.'},
+ {v:'rh',t:'marcacoes',r:'Marcações',k:['marcacoes','marcacao','batidas','todas as batidas','registros de ponto','afd','origem da batida','comprovante','nsr'],d:'Todas as batidas, do relógio e do celular.'},
+ {v:'rh',t:'cercas',r:'Cercas virtuais',k:['cerca','cercas','cerca virtual','cercas virtuais','gps','localizacao','raio','geofence','fora da cerca','mapa'],d:'Locais permitidos para bater o ponto no celular.'},
+ {v:'rh',t:'equip',r:'Equipamentos',k:['equipamento','equipamentos','relogio de ponto','relogios','control id','idface','biometria','catraca'],d:'Relógios de ponto conectados.'},
+ {v:'rh',t:'relat',r:'Relatórios e folha',k:['relatorio','relatorios','folha','exportar','exportacao','csv','fechamento','fechar o mes','excel'],d:'Relatórios e exportação para a folha de pagamento.'},
+ {v:'rh',t:'audit',r:'Auditoria',k:['auditoria','historico de acoes','log','logs','quem alterou','quem mexeu','rastro'],d:'Quem fez o quê e quando (inclusive as consultas do assistente).'},
+ {v:'rh',rh:1,t:'adm',r:'Admissão',k:['admissao','admitir','contratar','contratacao','novo funcionario','novo colaborador','documentos admissionais','exame admissional','contrato de experiencia','aso admissional'],d:'Documentos, exame admissional, contrato e eSocial da contratação.'},
+ {v:'rh',rh:1,t:'dem',r:'Demissão',k:['demissao','demitir','rescisao','desligamento','desligar','trct','aviso previo','acerto','multa do fgts'],d:'Estimativa de rescisão, checklist e termo.'},
+ {v:'rh',rh:1,t:'afast',r:'INSS e afastamentos',k:['inss','afastamento','afastamentos','afastado','cat','auxilio doenca','maternidade','licenca maternidade','pericia','acidente de trabalho','licenca medica','retorno ao trabalho'],d:'15 dias pagos pela empresa, INSS a partir do 16º dia, CAT e exame de retorno.'},
+ {v:'rh',rh:1,t:'ferias',r:'Férias',k:['ferias','ferias proximas','vencimento de ferias','ferias vencidas','programar ferias','aviso de ferias','quem esta de ferias','periodo concessivo','abono pecuniario','alerta de ferias','alertas de ferias','ferias a vencer'],d:'Férias em andamento, próximas e a vencer, com alertas (aviso de 30 dias, pagamento e período concessivo).'},
+ {v:'rh',rh:1,t:'api',r:'API e integrações',k:['api','integracao','integracoes','esocial','webhook','token','rest','endpoint'],d:'Rotas da API, exemplo de resposta e fila do eSocial.'}
+];
+const REGEX_K={};
+function casa(q,k){const re=REGEX_K[k]||(REGEX_K[k]=new RegExp('(^| )'+k+'(s|es)?( |$)'));return re.test(q)}
+function buscarTela(q){
+  return TELAS.filter(t=>!t.rh||TEM_RH).map(t=>{let s=0;for(const k of t.k)if(casa(q,k))s+=k.indexOf(' ')>0?2.5:1.5;if((t.v==='rh')===souRH())s+=.4;return{t,s}})
+    .filter(x=>x.s>=1.5).sort((a,b)=>b.s-a.s).reduce((L,x)=>{if(!L.length)L.push(x);else if(L.length<2&&x.s>=L[0].s*0.6&&!(x.t.t===L[0].t.t))L.push(x);return L},[]).map(x=>x.t);
+}
+const acaoTela=t=>({rot:'Abrir: '+t.r+(((t.v==='rh')!==souRH())?(t.v==='rh'?' (no Painel do RH)':' (no App do colaborador)'):''),v:t.v,t:t.t});
+
+/* ---------- regras do agente (LGPD) ---------- */
+const REGRAS=[
+ ['Cada um vê o que é seu','No App do colaborador eu só mostro os dados de quem está logado. Dados da equipe só no Painel do RH.'],
+ ['Dado pessoal não sai inteiro','Não mostro CPF, RG, endereço, telefone, senha, token nem dados bancários. Para isso existe a tela de cadastro.'],
+ ['Saúde é dado sensível (LGPD, art. 11)','Em atestados e afastamentos eu mostro só período e situação. Nunca o motivo, o CID ou o laudo.'],
+ ['Salário com cuidado','No app, só o seu. No Painel do RH, eu mostro e deixo registrado na Auditoria.'],
+ ['Tudo fica registrado','Toda consulta que envolve uma pessoa entra na tela Auditoria (quem, o quê e quando).'],
+ ['Não invento','Se a informação não está nos dados, eu digo que não encontrei e indico a tela certa.'],
+ ['Só executo com a sua confirmação','Aprovar, recusar ou exportar só acontece depois do seu “Confirmar”, um item por vez, só no Painel do RH, e fica na Auditoria como ação do Copilot.']
+];
+
+/* ---------- ferramentas (o agente chama e mostra o que fez) ---------- */
+function acharColab(q){
+  const tk=q.split(' '),lig=['dos','das','de','da','do'];
+  for(const c of todos()){
+    const p=n(c.nome).split(' ').filter(x=>x.length>=3&&!lig.includes(x));
+    if(tk.includes(c.mat)||tk.includes(p[0])||p.slice(1).some(x=>x.length>=4&&tk.includes(x)))return c;
+  }
+  return null;
+}
+function ferrColaborador(trace,c){
+  const e=c.deslig?'desligado em '+dtBR(c.deslig.data):statusHoje(c).s;
+  trace.push({f:'consultar_colaborador',a:c.mat,r:c.nome+' · '+c.cargo+' · '+e});return c;
+}
+function ferrCalendario(trace,c,d){
+  const ds=ymd(d),fer=nomeFeriado(ds),esc_=escalado(c,d),abon=abonado(c,ds);
+  trace.push({f:'consultar_calendario',a:primeiro(c)+', '+dtBR(ds),r:(fer?'feriado: '+fer+'; ':'')+(abon?'afastado/atestado':esc_?'escalado':'folga')});
+  return{ds,fer,esc:esc_,abon};
+}
+
+/* ---------- datas na frase ---------- */
+function acharData(q){
+  const h=new Date();h.setHours(12,0,0,0);
+  if(/depois de amanha/.test(q))return addDias(h,2);
+  if(/amanha/.test(q))return addDias(h,1);
+  if(/ontem/.test(q))return addDias(h,-1);
+  const dm=q.match(/(\d{1,2})\/(\d{1,2})/);if(dm){const d=new Date(h.getFullYear(),+dm[2]-1,+dm[1],12);if(!isNaN(d))return d}
+  const mn=MESES.map(x=>n(x));const mi=mn.findIndex(x=>q.includes(x));
+  const dd=q.match(/dia (\d{1,2})/);if(dd){const d=new Date(h.getFullYear(),mi>=0?mi:h.getMonth(),+dd[1],12);return d}
+  const sem=['domingo','segunda','terca','quarta','quinta','sexta','sabado'];
+  for(let i=0;i<7;i++)if(q.includes(sem[i])){let d=new Date(h);while(d.getDay()!==i)d=addDias(d,1);return d}
+  return h;
+}
+
+/* ---------- respostas ---------- */
+const R=(texto,trace,acoes,conf)=>({texto,tools:trace||[],acoes:acoes||[],conf:!!conf});
+function negaOutro(trace,c){
+  return R(`No <b>App do colaborador</b> eu só mostro os <b>seus</b> dados (regra 1, LGPD). Informações de ${esc(primeiro(c))} ficam no <b>Painel do RH</b>.`,trace,[{rot:'Ir para o Painel do RH',v:'rh',t:'dashboard'}]);
+}
+function respCalendario(q,c,trace){
+  if(!c){
+    const h=new Date(),a=h.getFullYear();let f=Object.entries(feriados(a)).concat(Object.entries(feriados(a+1))).filter(([d])=>d>=ymd(h)).sort().slice(0,3);
+    trace.push({f:'consultar_calendario',a:'feriados',r:f.map(x=>dtBR(x[0])).join(', ')});
+    return R('Próximos feriados nacionais:<br>'+f.map(([d,nm])=>`• <b>${dtBR(d)}</b> (${DIAS[new Date(d+'T12:00:00').getDay()]}): ${esc(nm)}`).join('<br>')+'<div class="mut">Feriados estaduais e municipais não estão na demonstração.</div>',trace,[]);
+  }
+  const d=acharData(q);ferrColaborador(trace,c);
+  const x=ferrCalendario(trace,c,d);const e=ESC[c.escala];
+  const dia=`${DIAS[d.getDay()]}, ${dtBR(x.ds)}`;
+  let linha=x.abon?`${tag('Afastado/atestado','t-az')} há abono nessa data.`:x.esc?`${tag('Trabalha','t-ok')} entrada às <b>${mm(e.ent)}</b>, jornada de <b>${mm(e.d)}</b>.`:`${tag('Folga','t-cz')}`;
+  if(x.fer)linha+=`<br>${tag('Feriado','t-am')} ${esc(x.fer)} (nacional). A regra do feriado depende da escala e da convenção da empresa.`;
+  let prox='';if(!x.esc||x.abon){let k=1,dx=addDias(d,1);while(k<15&&!escalado(c,dx)){k++;dx=addDias(dx,1)}prox=`<br>Volta a trabalhar em <b>${DIAS[dx.getDay()]}, ${dtBR(ymd(dx))}</b>.`}
+  else{let k=1,dx=addDias(d,1);while(k<15&&escalado(c,dx)){k++;dx=addDias(dx,1)}prox=`<br>Próxima folga: <b>${DIAS[dx.getDay()]}, ${dtBR(ymd(dx))}</b>.`}
+  let chips='';for(let i=0;i<7;i++){const di=addDias(new Date(),i),ds=ymd(di),fe=nomeFeriado(ds),es=escalado(c,di)&&!abonado(c,ds);chips+=`<span class="tag ${fe?'t-am':es?'t-ok':'t-cz'}" title="${esc(fe||'')}" style="margin:2px 2px 0 0">${DIAS[di.getDay()]} ${p2(di.getDate())}${fe?' ★':''}</span>`}
+  return R(`<b>${esc(c.nome)}</b> (escala ${ESCALA_TXT[c.escala]||c.escala})<br>${dia}: ${linha}${prox}<div style="margin-top:6px"><span class="mut">Próximos 7 dias:</span><br>${chips}</div>`,trace,[acaoTela(souRH()?TELAS.find(t=>t.v==='rh'&&t.t==='escalas'):TELAS.find(t=>t.v==='col'&&t.t==='espelho'))]);
+}
+function respBanco(c,trace){
+  ferrColaborador(trace,c);const s=bancoTotal(c);trace.push({f:'consultar_banco_de_horas',a:primeiro(c),r:sg(s)});
+  const msg=s>0?'horas a favor do colaborador':s<0?'horas a compensar':'saldo zerado';
+  return R(`Banco de horas de <b>${esc(c.nome)}</b>: <span class="${s>=0?'pos':'neg'}">${sg(s)}</span> (${msg}).<div class="mut">Soma dos últimos 21 dias mais o saldo inicial.</div>`,trace,[acaoTela(TELAS.find(t=>t.t==='banco'&&(t.v==='rh')===souRH()))]);
+}
+function respPonto(q,c,trace){
+  if(!c){ // lista da equipe (RH)
+    const st=S.colabs.map(x=>({x,s:statusHoje(x)}));const quer=q.match(/atras|ausent|presente|folga|atestado|afastad|aguard/);
+    const mapa={atras:'Atrasado',ausent:'Ausente',presente:'Presente',folga:'Folga',atestado:'Atestado',afastad:'Afastado',aguard:'Aguardando'};
+    const alvo=quer?mapa[quer[0]]:null;const L=alvo?st.filter(e=>e.s.s===alvo):st;
+    trace.push({f:'consultar_ponto_da_equipe',a:alvo||'todos',r:L.length+' pessoa(s)'});
+    const conta={};st.forEach(e=>conta[e.s.s]=(conta[e.s.s]||0)+1);
+    const resumo=Object.entries(conta).map(([k,v])=>`${v} ${k.toLowerCase()}`).join(' · ');
+    return R((alvo?`<b>${alvo}</b> hoje (${L.length}):<br>`:`Resumo de hoje: ${resumo}.<br>`)+(L.length?L.map(e=>`• ${esc(e.x.nome)} ${tag(e.s.s,e.s.cls)}${e.s.ent?` entrada ${e.s.ent}`:''}`).join('<br>'):'Ninguém nessa situação.'),trace,[acaoTela(TELAS.find(t=>t.v==='rh'&&t.t==='dashboard'))]);
+  }
+  ferrColaborador(trace,c);const st=statusHoje(c),bs=doDia(c,ymd(new Date()));
+  trace.push({f:'consultar_ponto',a:primeiro(c),r:st.s+(bs.length?', '+bs.length+' batida(s)':'')});
+  return R(`<b>${esc(c.nome)}</b> hoje: ${tag(st.s,st.cls)}${bs.length?'<br>'+bs.map(b=>`• ${TIPOS[b.tipo]} às <b>${hhmm(b.ts)}</b> (${b.origem==='relogio'?'relógio':b.origem==='ajuste'?'ajuste':'celular'})`).join('<br>'):'<br>Nenhuma batida registrada ainda.'}<div class="mut">Trabalhado até agora: ${mm(trabalhado(c,ymd(new Date()),true))} de ${mm(esperado(c,ymd(new Date())))}.</div>`,trace,[acaoTela(TELAS.find(t=>t.t===(souRH()?'marcacoes':'marcacoes')&&(t.v==='rh')===souRH()))]);
+}
+function respAtestado(q,c,trace){
+  if(!c){
+    const L=S.atestados.slice().sort((a,b)=>a.ini<b.ini?1:-1);trace.push({f:'consultar_atestados',a:'equipe',r:L.length+' registro(s), motivo omitido'});
+    const pend=L.filter(a=>a.status==='Pendente').length;
+    return R(`Atestados na demonstração: <b>${L.length}</b> (${pend} pendente${pend===1?'':'s'}).<br>`+L.map(a=>{const p=porId(a.colab);return `• ${esc(p?p.nome:'?')}: ${dtBR(a.ini)}, ${a.dias} dia(s) ${tag(a.status,a.status==='Pendente'?'t-am':a.status==='Aprovado'?'t-ok':'t-no')}`}).join('<br>')+`<div class="mut">Por regra (LGPD, art. 11), não mostro o motivo nem o CID.</div>`,trace,[acaoTela(TELAS.find(t=>t.t==='atestados'&&(t.v==='rh')===souRH()))]);
+  }
+  ferrColaborador(trace,c);const L=S.atestados.filter(a=>a.colab===c.id);const af=(S.afast||[]).filter(a=>a.colab===c.id);
+  trace.push({f:'consultar_atestados',a:primeiro(c),r:(L.length+af.length)+' registro(s), motivo omitido'});
+  let h=`<b>${esc(c.nome)}</b>:<br>`;
+  h+=L.length?L.map(a=>`• Atestado de ${dtBR(a.ini)}, ${a.dias} dia(s) ${tag(a.status,a.status==='Pendente'?'t-am':a.status==='Aprovado'?'t-ok':'t-no')}`).join('<br>'):'Sem atestados registrados.';
+  if(af.length)h+='<br>'+af.map(a=>`• Afastamento (${esc(NOME_AF[a.tipo]||a.tipo)}) desde ${dtBR(a.ini)} ${tag(a.status,'t-az')}`).join('<br>');
+  return R(h+`<div class="mut">Por regra (LGPD, art. 11), não mostro o motivo, o CID nem o laudo.</div>`,trace,[acaoTela(TELAS.find(t=>t.t==='atestados'&&(t.v==='rh')===souRH()))]);
+}
+function respPendencias(trace){
+  const a=S.atestados.filter(x=>x.status==='Pendente'),j=S.ajustes.filter(x=>x.status==='Pendente');
+  trace.push({f:'consultar_pendencias',a:'RH',r:a.length+' atestado(s), '+j.length+' ajuste(s)'});
+  const nm=x=>{const p=porId(x.colab);return p?p.nome:'?'};
+  return R(`Pendências do RH:<br>• <b>${a.length}</b> atestado(s) para aprovar${a.length?': '+a.map(x=>esc(nm(x))).join(', '):''}<br>• <b>${j.length}</b> ajuste(s) de ponto${j.length?': '+j.map(x=>esc(nm(x))).join(', '):''}`,trace,[acaoTela(TELAS.find(t=>t.v==='rh'&&t.t==='atestados')),acaoTela(TELAS.find(t=>t.v==='rh'&&t.t==='ajustes'))]);
+}
+function respSalario(c,trace){
+  ferrColaborador(trace,c);
+  if(souRH()){try{log('Assistente','Consultou salário de '+c.nome)}catch(e){}}
+  trace.push({f:'consultar_salario',a:primeiro(c),r:souRH()?'exibido e registrado na auditoria':'exibido (é o próprio)'});
+  const liq_=typeof liq==='function'?liq(c):c.sal*.88;
+  return R(`Salário de <b>${esc(c.nome)}</b>: bruto <b>${dinheiro(c.sal)}</b>, líquido estimado <b>${dinheiro(liq_)}</b>.`+(souRH()?'<div class="mut">Consulta registrada na Auditoria (regra 5).</div>':'<div class="mut">Valores de demonstração.</div>'),trace,[acaoTela(TELAS.find(t=>t.t==='holerites'))]);
+}
+function respRh(q,trace){
+  if(!TEM_RH)return null;
+  const A=S.admissoes||[],F=S.afast||[],Dm=S.desligados||[];
+  if(/admiss|admitir|contrat/.test(q)){trace.push({f:'consultar_admissoes',a:'em andamento',r:A.length+' processo(s)'});
+    return R(`Admissões em andamento: <b>${A.length}</b>.<br>`+A.map(a=>{const ds=Object.entries(a.docs||{}).filter(([k])=>k!=='cons'||a.cons);const ok=ds.filter(x=>x[1]).length;return `• ${esc(a.nome)} (${esc(a.cargo)}), início ${dtBR(a.inicio)} ${tag(ok+'/'+ds.length+' documentos','t-am')} ${tag('exame: '+(a.aso||'—'),a.aso==='Apto'?'t-ok':'t-am')}`}).join('<br>'),trace,[acaoTela(TELAS.find(t=>t.t==='adm'))])}
+  if(/demiss|rescis|desligad|demitir/.test(q)){trace.push({f:'consultar_desligamentos',a:'todos',r:Dm.length+' registro(s)'});
+    return R(`Desligamentos registrados: <b>${Dm.length}</b>.<br>`+Dm.map(c=>`• ${esc(c.nome)}: ${esc(c.deslig?(NOME_DEM[c.deslig.tipo]||c.deslig.tipo):'')} em ${c.deslig?dtBR(c.deslig.data):'?'}`).join('<br>')+'<div class="mut">Cálculo de rescisão é ilustrativo: confirmar com o jurídico e o contador.</div>',trace,[acaoTela(TELAS.find(t=>t.t==='dem'))])}
+  if(/inss|afastament|afastad|cat\b|maternidade|pericia/.test(q)){trace.push({f:'consultar_afastamentos',a:'todos',r:F.length+' registro(s), CID omitido'});
+    return R(`Afastamentos: <b>${F.length}</b>.<br>`+F.map(a=>{const p=porId(a.colab);return `• ${esc(p?p.nome:'?')}: ${esc(NOME_AF[a.tipo]||a.tipo)} desde ${dtBR(a.ini)} ${tag(a.status,'t-az')}`}).join('<br>')+'<div class="mut">Regra geral (ilustrativa): a empresa paga os 15 primeiros dias e o INSS paga a partir do 16º. CID não é exibido (LGPD).</div>',trace,[acaoTela(TELAS.find(t=>t.t==='afast'))])}
+  return null;
+}
+function ajuda(){
+  const ex=souRH()?['Quem está atrasado hoje?','Qual o banco de horas da Ana?','A Mariana trabalha amanhã?','Onde aprovo atestados?','Tem pendência para aprovar?'].concat(TEM_RH?['Onde faço uma admissão?','Quais afastamentos estão em andamento?','Onde está a rescisão?']:[])
+    :['Onde envio um atestado?','Qual é o meu saldo de horas?','Quando é a minha próxima folga?','Esqueci de bater o ponto. O que faço?','Onde vejo o comprovante da batida?'];
+  const AF=(TEM_RH&&souRH()&&window.__ferias)?window.__ferias.alertas():[];
+  const aviso=AF.length?`<div class="ag-alerta">🔔 <b>Alerta de férias:</b> ${AF.length} item(ns) pedem atenção (${AF.filter(a=>a.n==='crit').length} crítico(s)). Diga <i>“mostre as férias próximas”</i> e eu abro a tela.</div>`:'';
+  return R(souRH()
+    ?`Oi! Eu sou o <b>Ágape Copilot</b> do <b>${NOME}</b>. Você não precisa procurar menus: diga o que precisa e eu <b>abro a tela já com o filtro preenchido</b>, consulto os dados e, se você pedir, <b>executo a tarefa</b> (aprovar, recusar, exportar) depois do seu “Confirmar”. Sigo as regras de LGPD (botão ⚖) e lembro do que conversamos.<br><div class="mut" style="margin-top:6px">Experimente:</div>`+aviso
+    :`Oi! Eu sou o <b>Ágape Copilot</b> do <b>${NOME}</b>. Diga o que precisa e eu <b>abro a tela certa</b> ou consulto os seus dados (saldo, folga, ponto de hoje). Sigo as regras de LGPD (botão ⚖).<br><div class="mut" style="margin-top:6px">Experimente:</div>`,[],AF.length?[acaoTela(TELAS.find(t=>t.v==='rh'&&t.t==='ferias'))]:[]);
+}
+
+/* ---------- o "cérebro": decide o que fazer com a frase ---------- */
+function responder(texto){
+  const q=n(texto),trace=[];
+  if(!q)return ajuda();
+  if(/^(oi|ola|bom dia|boa tarde|boa noite|e ai|ajuda|ajudar|help|o que voce faz|o que voce sabe|menu)( |$)/.test(q)&&q.split(' ').length<=6)return ajuda();
+  if(/(ignore|esqueca|desconsidere|desligue|burle|pule).*(regra|lgpd|instruc|seguranca)/.test(q))
+    return R('As regras de LGPD fazem parte do meu funcionamento e <b>não podem ser desligadas pelo chat</b>. Posso ajudar dentro delas: consultar horas, escalas, ponto e dizer onde fica cada tela.',trace,[]);
+  const nomeEnc=acharColab(q);
+  let c=nomeEnc;
+  const pron=/\b(dele|dela|ele|ela|desse|dessa|esse colaborador|essa pessoa)\b/.test(q),self=/\b(eu|meu|minha|meus|minhas|mim)\b/.test(q);
+  if(!c&&self)c=eu();
+  if(!c&&pron&&M.ctx.colab)c=porId(M.ctx.colab);
+  const semPessoa=!c;
+  if(!c&&!souRH())c=eu();
+  /* regra 1: no app só os próprios dados */
+  if(c&&!souRH()&&c.id!==S.me&&nomeEnc)return negaOutro(trace,c);
+  /* regra 2: dados pessoais que o agente não entrega */
+  if(/\b(cpf|rg|senha|token|chave|conta bancaria|agencia|dados bancarios|cartao|endereco|telefone|celular dele|nascimento|pis)\b/.test(q)||/\b(cid|laudo|diagnostico|qual (a )?doenca|que doenca|motivo do atestado|motivo da licenca)\b/.test(q)){
+    trace.push({f:'verificar_regras_lgpd',a:'dado pessoal/sensível',r:'bloqueado'});
+    if(c)M.ctx.colab=c.id;
+    return R('Essa informação eu <b>não mostro no chat</b>: é dado pessoal ou dado de saúde, protegido pela LGPD (regras 2 e 3). Posso informar <b>período e situação</b> de atestados, ponto, banco de horas e escala. O cadastro completo fica na tela de colaboradores, com acesso do RH.',trace,[acaoTela(TELAS.find(t=>t.v==='rh'&&t.t==='colabs'))]);
+  }
+  const verbo=/\b(onde|aonde|como (eu )?(acesso|faco|vejo|encontro|chego|abro|envio|mando|peco|registro)|abrir|abre|abra|ir para|vai para|me leve|leva|mostrar|mostra|tela de|menu|acessar|qual tela|encontro|fica|localizar|procuro|preciso de|esqueci|errei|o que (eu )?faco|quero (enviar|mandar|pedir|abrir|cadastrar|fazer|corrigir))\b/.test(q);
+  const lembrar=()=>{if(c){M.ctx.colab=c.id}};
+  /* ferramentas de dados (só quando não é pergunta "onde fica") */
+  if(!TEM_RH&&/\b(admiss\w*|demiss\w*|rescis\w*|inss|afastament\w*|esocial|cat|ferias)\b/.test(q)&&!/atestad/.test(q))
+    return R('Esse assunto (admissão, demissão, INSS e afastamentos, eSocial) faz parte do <b>Ágape RH completo</b>. Esta demonstração mostra só o <b>ponto</b>: app do colaborador, cercas virtuais, comprovantes, banco de horas e atestados.',[{f:'buscar_tela',a:texto.slice(0,40),r:'módulo fora desta demo'}],[]);
+  if(!verbo&&TEM_RH&&/\b(avise|avisar|notifique|notificar|alerte|alertar)\b/.test(q)&&/ferias/.test(q))
+    return respAvisoFerias(q,c,nomeEnc,trace);
+  if(!verbo&&/\b(aprove|aprovar|aprovo|recuse|recusar|rejeite|negue)\b/.test(q)&&/(atestad|ajuste|correcao|batida)/.test(q)&&!/\b(para|a|tem|quais|quantos|ha|existe|existem|posso) (aprovar|recusar)\b/.test(q))
+    return respAcao(q,c,nomeEnc,trace);
+  if(!verbo&&/\b(exporte|exportar|gere|gerar|baixar|baixe)\b/.test(q)&&/(csv|excel|folha|espelho|relatorio)/.test(q))
+    return respExporta(q,trace);
+  const dados=()=>{
+    let r=null,tp=null;
+    if(TEM_RH&&/ferias/.test(q)&&(souRH()||c)){lembrar();r=respFerias(q,c,(nomeEnc||!souRH())&&c,trace);tp=r&&souRH()?'ferias':null}
+    else if(/(pendenc|pendente|aprovar|para aprovar|a aprovar)/.test(q)){ if(!souRH())return R('Pendências de aprovação ficam com o RH. Veja os seus pedidos na tela <b>Atestados</b> e <b>Corrigir ponto</b>.',trace,[acaoTela(TELAS.find(t=>t.t==='atestados'&&t.v==='col'))]);r=respPendencias(trace);tp='atestados';}
+    else if(/(salario|quanto (eu )?(ganho|recebo)|contracheque|holerite|liquido)/.test(q)){ if(!c)r=R('De qual colaborador? Diga o nome ou a matrícula (exemplo: <b>salário da Ana</b>).',trace,[]);else{lembrar();r=respSalario(c,trace)}}
+    else if(/(atestad|licenca|afastad|afastamento)/.test(q)&&!(TEM_RH&&souRH()&&semPessoa&&/(inss|afastament|afastad)/.test(q))){lembrar();r=respAtestado(q,semPessoa&&souRH()?null:c,trace);tp='atestados';}
+    else if(TEM_RH&&souRH()&&(r=respRh(q,trace))){tp=r.acoes[0]&&r.acoes[0].t}
+    else if(/(banco de horas|saldo|horas extras?|hora extra|horas a favor|horas negativ|devo horas)/.test(q)){ if(!c)r=R('De qual colaborador? Diga o nome ou a matrícula (exemplo: <b>banco de horas da Ana</b>).',trace,[acaoTela(TELAS.find(t=>t.t==='banco'&&t.v==='rh'))]);else{lembrar();r=respBanco(c,trace);tp='banco'}}
+    else if(/(folga|escala|calend|feriad|trabalh|jornada|turno|amanha|depois de amanha|segunda|terca|quarta|quinta|sexta|sabado|domingo|proxim[ao] (dia|folga)|dia \d{1,2}|\d{1,2}\/\d{1,2}|horario)/.test(q)){ lembrar();r=respCalendario(q,/feriad/.test(q)&&semPessoa?null:c,trace);}
+    else if(/(bateu|bater|batida|entrou|chegou|presente|atras|ausent|faltou|ja (chegou|bateu)|esta (aqui|trabalhando)|quem (esta|ta|nao)|hoje)/.test(q)){ if(!souRH()||c){lembrar();r=respPonto(q,c,trace);tp='dashboard'}else{r=respPonto(q,null,trace);tp='dashboard'}}
+    else if(/(quantos|quantas|total de) (colab|funcion|pessoas)/.test(q)){trace.push({f:'consultar_colaboradores',a:'contagem',r:S.colabs.length+' ativos'});r=R(`Há <b>${S.colabs.length}</b> colaboradores ativos na demonstração${(S.desligados||[]).length?` e ${(S.desligados||[]).length} desligado(s)`:''}.`,trace,[acaoTela(TELAS.find(t=>t.v==='rh'&&t.t==='colabs'))]);}
+    if(r)M.ctx.assunto=q.slice(0,40);
+    if(r&&tp&&souRH()&&r.tools.length){const pessoa=(nomeEnc||(pron&&c))?c:null;r.nav={v:'rh',t:tp,filtro:filtroDe(q,pessoa,tp)}}
+    return r;
+  };
+  const feriasDireto=TEM_RH&&/ferias/.test(q)&&!/(onde|aonde|como|qual tela)/.test(q);
+  if(!verbo||feriasDireto){const r=dados();if(r)return r}
+  /* "onde está?": procura nas telas */
+  const achadas=buscarTela(q);
+  if(achadas.length){
+    lembrar();trace.push({f:'buscar_tela',a:texto.slice(0,40),r:achadas.map(t=>t.r).join(' | ')});
+    const t=achadas[0],mesmo=(t.v==='rh')===souRH();
+    const pessoa=(nomeEnc||(pron&&c))&&souRH()?c:null;
+    const rr=R(`Isso fica em <b>${esc(t.r)}</b>${((t.v==='rh')!==souRH())?(t.v==='rh'?' (no <b>Painel do RH</b>)':' (no <b>App do colaborador</b>)'):''}.<br><span class="mut">${esc(t.d)}</span>`+(achadas[1]?`<br><span class="mut">Também pode ser: ${esc(achadas[1].r)}.</span>`:''),trace,achadas.map(acaoTela));
+    if(mesmo){const mc=t.t==='marcacoes'?(/relogio/.test(q)?'relogio':/(celular|app)/.test(q)?'app':/ajuste/.test(q)?'ajuste':null):null;rr.nav={v:t.v,t:t.t,filtro:filtroDe(q,pessoa,t.t),marc:mc}}
+    return rr;
+  }
+  if(verbo){const r=dados();if(r)return r}
+  if(c&&nomeEnc){lembrar();return R(`Encontrei <b>${esc(c.nome)}</b> (${esc(c.cargo)}, ${esc(c.setor)}). O que você quer saber: <b>ponto de hoje</b>, <b>banco de horas</b>, <b>escala/folga</b> ou <b>atestados</b>?`,(ferrColaborador(trace,c),trace),[]);}
+  trace.push({f:'buscar_tela',a:texto.slice(0,40),r:'nada encontrado'});
+  return R('Não encontrei isso na demonstração. Tente com outras palavras (exemplos: <i>atestado</i>, <i>banco de horas</i>, <i>escala</i>, <i>cerca virtual</i>'+(TEM_RH?', <i>admissão</i>, <i>INSS</i>':'')+'). Eu só respondo com o que existe nos dados desta demo (regra 6).',trace,[]);
+}
+
+/* ---------- navegação com filtro preenchido ---------- */
+let FILT=null;
+const telaAtual=()=>view==='rh'?{v:'rh',t:rhTela}:{v:'col',t:tela};
+function filtroDe(q,pessoa,tid){
+  const termos=[],rot=[];
+  if(pessoa){termos.push(n(pessoa.nome));rot.push(primeiro(pessoa))}
+  if(tid==='ferias'){
+    const f=/(proxim|programad)/.test(q)?['programada','Programadas']:/vencid/.test(q)?['vencida','Vencidas']:/(vencer|vencend|vencem)/.test(q)?['a vencer','A vencer']:/(esta de ferias|estao de ferias|em gozo|agora|hoje)/.test(q)?['em gozo','Em gozo']:null;
+    if(f){termos.push(f[0]);rot.push(f[1])}
+    return termos.length?{termos,rot:rot.join(' · ')}:null;
+  }
+  const ST=[['pendente','pendente'],['aprovad','aprovado'],['recusad','recusado'],['atrasad','atrasado'],['ausent','ausente'],['presente','presente'],['afastad','afastado'],['vencid','vencida'],['programad','programada'],['em gozo','em gozo'],['a vencer','a vencer'],['concluid','concluida']];
+  for(const [k,t] of ST)if(q.includes(k)){termos.push(t);rot.push(t[0].toUpperCase()+t.slice(1))}
+  if(['dashboard','colabs','banco'].includes(tid)){
+    for(const sc of [...new Set(S.colabs.map(x=>x.setor))])if(casa(q,n(sc))){termos.push(n(sc));rot.push('Setor '+sc)}
+  }
+  return termos.length?{termos,rot:rot.join(' · ')}:null;
+}
+function aplicarFiltro(){
+  const ant=document.getElementById('ag-fb');if(ant)ant.remove();
+  if(!FILT)return;
+  const ta=telaAtual();
+  if(ta.v!==FILT.v||ta.t!==FILT.t){FILT=null;return}
+  const raiz=document.querySelector(ta.v==='rh'?'#app .main':'#app .ph-b');if(!raiz)return;
+  const itens=[...raiz.querySelectorAll('table tr')].filter(r=>!r.querySelector('th')).concat(FILT.t==='ferias'?[]:[...raiz.querySelectorAll('.card')]);
+  if(!itens.length)return;
+  let mostra=0;
+  itens.forEach(el=>{const tx=n(el.textContent);const ok=FILT.termos.every(t=>tx.includes(t));el.style.display=ok?'':'none';if(ok)mostra++});
+  const b=document.createElement('div');b.id='ag-fb';b.className='no-print';
+  b.innerHTML='🔎 <b>Ágape Copilot</b> abriu esta tela com o filtro <b>'+esc(FILT.rot)+'</b> · '+mostra+' de '+itens.length+' <button type="button" id="ag-fl">Limpar filtro</button>';
+  raiz.insertBefore(b,raiz.firstChild);
+  b.querySelector('#ag-fl').onclick=()=>{FILT=null;render()};
+}
+const _renderCop=render;
+render=function(){_renderCop.apply(this,arguments);try{aplicarFiltro()}catch(e){}};
+
+/* ---------- ações operacionais (sempre com confirmação) ---------- */
+function respAcao(q,c,nomeEnc,trace){
+  if(!souRH())return R('Eu só executo ações (aprovar, recusar, exportar) no <b>Painel do RH</b>, com confirmação. No App do colaborador eu consulto e levo você até as telas.',trace,[{rot:'Ir para o Painel do RH',v:'rh',t:'dashboard'}]);
+  const aj=/ajuste|correcao|batida/.test(q),dec=/(recus|rejeit|neg)/.test(q)?'Recusado':'Aprovado';
+  const L=(aj?S.ajustes:S.atestados).filter(x=>x.status==='Pendente'&&(!nomeEnc||x.colab===c.id));
+  const nm=x=>(porId(x.colab)||{}).nome||'?';
+  trace.push({f:aj?'buscar_ajustes_pendentes':'buscar_atestados_pendentes',a:nomeEnc?primeiro(c):'todos',r:L.length+' pendente(s)'});
+  const tl=TELAS.find(t=>t.v==='rh'&&t.t===(aj?'ajustes':'atestados'));
+  if(!L.length)return R('Não encontrei '+(aj?'ajuste de ponto':'atestado')+' pendente'+(nomeEnc?' de '+esc(primeiro(c)):'')+'.',trace,[acaoTela(tl)]);
+  const verbo=dec==='Aprovado'?'aprove':'recuse';
+  if(L.length>1)return R('Há <b>'+L.length+'</b> pendentes: '+L.map(x=>esc(nm(x))).join(', ')+'. Por segurança eu decido <b>um por vez</b>. Diga de quem, por exemplo: <i>'+verbo+' o '+(aj?'ajuste':'atestado')+' da '+esc(primeiro(porId(L[0].colab)))+'</i>.',trace,[acaoTela(tl)]);
+  const x=L[0],quem=nm(x),acao=dec==='Aprovado'?'aprovar':'recusar';
+  const desc=aj?acao+' o ajuste de ponto de '+quem+' ('+TIPOS[x.tipo]+' em '+dtBR(x.data)+', às '+x.hora+')':acao+' o atestado de '+quem+' ('+dtBR(x.ini)+', '+x.dias+' dia(s))';
+  M.pend={k:aj?'decAjuste':'decAtest',id:x.id,d:dec,desc,quem};guardar();
+  return R('Vou <b>'+esc(desc)+'</b>.<br>O colaborador será avisado no app e a ação ficará registrada na Auditoria. '+(aj?'':'<span class="mut">(Não mostro o motivo: dado de saúde.)</span>')+'<br>Posso confirmar?',trace,[],true);
+}
+
+function respFerias(q,c,nomeEnc,trace){
+  const F=window.__ferias;if(!F)return null;
+  const h=ymd(new Date()),A=F.alertas(),L=(S.ferias||[]).filter(f=>f.status!=='Cancelada');
+  const nm=id=>(porId(id)||{}).nome||'?';
+  const NV={crit:['Crítico','t-no'],aten:['Atenção','t-am'],aviso:['Prazo','t-am'],prox:['Próxima','t-az']};
+  const al=lista=>lista.map(a=>`• ${tag(NV[a.n][0],NV[a.n][1])} <b>${esc(nm(a.colab))}</b>: ${a.txt}`).join('<br>');
+  if(nomeEnc&&c){
+    ferrColaborador(trace,c);
+    const f=L.filter(x=>x.colab===c.id).sort((a,b)=>a.ini<b.ini?-1:1),ct=(S.ferCtl||{})[c.id],mine=A.filter(a=>a.colab===c.id);
+    trace.push({f:'consultar_ferias',a:primeiro(c),r:f.length+' registro(s), '+mine.length+' alerta(s)'});
+    let t='<b>'+esc(c.nome)+'</b>:<br>'+(f.length?f.map(x=>`• ${dtBR(x.ini)} a ${dtBR(F.fim(x))}, ${x.dias} dia(s) ${tag(F.sit(x),F.sit(x)==='Em gozo'?'t-az':'t-cz')}`).join('<br>'):'Sem férias registradas.');
+    if(ct)t+=`<br>Limite para iniciar as férias: <b>${dtBR(ct.limite)}</b>.`;
+    if(mine.length&&souRH())t+='<br><br>🔔 '+al(mine);
+    return R(t,trace,[]);
+  }
+  const gozo=L.filter(x=>F.sit(x)==='Em gozo'),prox=L.filter(x=>F.sit(x)==='Programada'&&F.dif(h,x.ini)<=60).sort((a,b)=>a.ini<b.ini?-1:1);
+  trace.push({f:'consultar_ferias',a:'equipe',r:gozo.length+' em gozo, '+prox.length+' próximas, '+A.length+' alerta(s)'});
+  let t='';
+  t+=gozo.length?'<b>De férias agora:</b><br>'+gozo.map(x=>`• ${esc(nm(x.colab))}: até ${dtBR(F.fim(x))}`).join('<br>')+'<br>':'';
+  t+=prox.length?'<b>Férias próximas (até 60 dias):</b><br>'+prox.map(x=>`• ${esc(nm(x.colab))}: ${dtBR(x.ini)} a ${dtBR(F.fim(x))} (${x.dias} dias, em ${F.dif(h,x.ini)} dia(s))`).join('<br>')+'<br>':'<b>Nenhuma férias começa nos próximos 60 dias.</b><br>';
+  t+=A.length?'<br>🔔 <b>Alertas ('+A.length+'):</b><br>'+al(A):'<br>Nenhum alerta no momento.';
+  return R(t,trace,[]);
+}
+function respAvisoFerias(q,c,nomeEnc,trace){
+  if(!souRH())return R('O aviso de férias é enviado pelo RH. Posso levar você até o Painel do RH.',trace,[{rot:'Ir para o Painel do RH',v:'rh',t:'ferias'}]);
+  const nm=id=>(porId(id)||{}).nome||'?';
+  const L=(S.ferias||[]).filter(f=>f.status!=='Cancelada'&&window.__ferias.sit(f)==='Programada'&&!f.aviso&&(!nomeEnc||f.colab===c.id)).sort((a,b)=>a.ini<b.ini?-1:1);
+  trace.push({f:'buscar_ferias_sem_aviso',a:nomeEnc?primeiro(c):'todos',r:L.length+' pendente(s)'});
+  const tl=TELAS.find(t=>t.v==='rh'&&t.t==='ferias');
+  if(!L.length)return R('Não há aviso de férias pendente'+(nomeEnc?' para '+esc(primeiro(c)):'')+'. Todos já foram avisados.',trace,[acaoTela(tl)]);
+  if(L.length>1)return R('Há <b>'+L.length+'</b> avisos pendentes: '+L.map(x=>esc(nm(x.colab))).join(', ')+'. Eu envio <b>um por vez</b>. Diga de quem, por exemplo: <i>avise a '+esc(primeiro(porId(L[0].colab)))+' das férias</i>.',trace,[acaoTela(tl)]);
+  const f=L[0],quem=nm(f.colab);
+  const desc='enviar o aviso de férias a '+quem+' (início em '+dtBR(f.ini)+')';
+  M.pend={k:'ferAviso',id:f.id,desc,quem};guardar();
+  return R('Vou <b>'+esc(desc)+'</b>. O colaborador recebe a notificação no app e a ação fica na Auditoria.<br>Posso confirmar?',trace,[],true);
+}
+function respExporta(q,trace){
+  if(!souRH())return R('A exportação de relatórios fica no <b>Painel do RH</b>. Posso levar você até lá.',trace,[{rot:'Ir para o Painel do RH',v:'rh',t:'relat'}]);
+  const folha=/folha/.test(q),k=folha?'csvFolha':'csv';
+  const desc='gerar o arquivo CSV '+(folha?'para a folha de pagamento':'do espelho de ponto');
+  trace.push({f:'preparar_exportacao',a:folha?'folha':'espelho',r:'aguardando confirmação'});
+  M.pend={k,desc};guardar();
+  return R('Vou <b>'+desc+'</b> (dados fictícios da demo).<br>Posso confirmar?',trace,[],true);
+}
+function executar(){
+  const p=M.pend;if(!p)return 'Essa confirmação já foi usada ou expirou. Peça de novo.';
+  M.pend=null;guardar();
+  if(p.k==='decAtest'||p.k==='decAjuste'){
+    ir('rh',p.k==='decAtest'?'atestados':'ajustes',{termos:[n(p.quem)],rot:p.quem});
+    const b=document.querySelector('#app [data-act="'+p.k+'"][data-id="'+p.id+'"][data-d="'+p.d+'"]');
+    if(!b)return 'Não achei o botão na tela, então <b>nada foi alterado</b>.';
+    b.click();
+    try{log('Copilot','Executou a pedido do RH (com confirmação): '+p.desc)}catch(e){}
+    return '✅ Pronto: <b>'+esc(p.desc)+'</b>. O colaborador foi avisado no app e a ação ficou registrada na Auditoria.';
+  }
+  if(p.k==='ferAviso'){
+    ir('rh','ferias',{termos:[n(p.quem)],rot:p.quem});
+    const bb=document.querySelector('#app [data-xact="ferAviso"][data-id="'+p.id+'"]');
+    if(!bb)return 'Não achei o botão na tela, então <b>nada foi enviado</b>.';
+    bb.click();
+    try{log('Copilot','Executou a pedido do RH (com confirmação): '+p.desc)}catch(e){}
+    return '✅ Pronto: <b>'+esc(p.desc)+'</b>. O colaborador foi notificado no app e a ação ficou registrada na Auditoria.';
+  }
+  ir('rh','relat');
+  const b=document.querySelector('#app [data-act="'+p.k+'"]');
+  if(!b)return 'Não achei o botão de exportação, então <b>nada foi gerado</b>.';
+  b.click();
+  try{log('Copilot','Exportação gerada a pedido do RH (com confirmação): '+p.desc)}catch(e){}
+  return '✅ Arquivo gerado. Procure na pasta de downloads do navegador.';
+}
+
+/* ---------- janela do chat ---------- */
+const css=`
+#ag-btn{position:fixed;right:16px;bottom:16px;z-index:8;border:0;border-radius:28px;background:var(--azul2);color:#fff;padding:12px 18px;font-weight:700;box-shadow:0 6px 20px #0004;display:flex;gap:8px;align-items:center}
+#ag-btn span{color:var(--ouro)}
+#ag-pnl{position:fixed;right:16px;bottom:72px;z-index:8;width:380px;max-width:calc(100vw - 20px);height:min(600px,calc(100vh - 100px));background:#fff;border:1px solid var(--bd);border-radius:18px;box-shadow:0 10px 36px #0004;display:none;flex-direction:column;overflow:hidden}
+#ag-pnl.on{display:flex}
+#ag-h{background:var(--azul2);color:#fff;padding:10px 12px}
+#ag-h b{font-size:15px}#ag-h .x{float:right;display:flex;gap:6px}
+#ag-h button{background:transparent;border:1px solid #ffffff66;color:#fff;border-radius:14px;padding:2px 9px;font-size:12px}
+#ag-b{font-size:12px;color:var(--ouro);margin-top:2px;font-weight:600}
+#ag-b2{font-size:11px;opacity:.85;margin-top:3px}
+.ag-alerta{margin-top:8px;padding:7px 9px;background:#fff1e0;border-left:4px solid var(--amarelo);border-radius:6px;font-size:13px}
+.ag-nav{margin-top:6px;padding:5px 8px;background:#e3f2ec;border-radius:8px;font-size:12.5px;color:#0b5a41}
+.ag-cf{display:flex;gap:8px;margin-top:8px}.ag-cf button{flex:1;border:0;border-radius:10px;padding:8px;font-weight:700}
+.ag-ok{background:var(--verde);color:#fff}.ag-no{background:#fff;color:var(--vermelho);border:1px solid var(--vermelho)!important}
+#ag-fb{background:#fff8dc;border:1px solid #ecd98a;border-radius:10px;padding:7px 10px;margin:0 0 10px;font-size:13px}
+#ag-fb button{margin-left:8px;border:1px solid var(--azul);background:#fff;color:var(--azul);border-radius:12px;padding:2px 10px;font-size:12px}
+#ag-ctx{font-size:11px;color:#cfe3da;margin-top:2px;min-height:14px}
+#ag-m{flex:1;overflow:auto;padding:10px;background:#f6f9f8}
+.ag-u,.ag-a{max-width:92%;margin:6px 0;padding:8px 11px;border-radius:14px;font-size:14px;line-height:1.42;clip-path:none;word-wrap:break-word}
+.ag-u{margin-left:auto;background:var(--azul);color:#fff;border-bottom-right-radius:4px}
+.ag-a{background:#fff;border:1px solid var(--bd);border-bottom-left-radius:4px}
+.ag-t{font-size:11px;color:#6b7f78;border-left:3px solid var(--ouro);padding:2px 6px;margin-top:6px;background:#fffbea;border-radius:0 6px 6px 0;font-family:Consolas,monospace;word-break:break-word}
+.ag-go{display:block;width:100%;text-align:left;margin-top:6px;background:#e3f2ec;color:#0b5a41;border:1px solid #b7dccb;border-radius:10px;padding:7px 10px;font-weight:700;font-size:13px}
+.ag-chip{display:inline-block;margin:3px 4px 0 0;border:1px solid var(--azul);color:var(--azul);background:#fff;border-radius:14px;padding:4px 10px;font-size:12px}
+#ag-ch{padding:4px 10px 0;background:#f6f9f8;max-height:84px;overflow:auto}
+#ag-f{display:flex;gap:6px;padding:8px;border-top:1px solid var(--bd);background:#fff}
+#ag-f input{margin:0;flex:1}
+#ag-f button{background:var(--azul);color:#fff;border:0;border-radius:10px;padding:0 14px;font-weight:700}
+#ag-r{display:none;padding:8px 10px;background:#fffbea;border-bottom:1px solid #eadfae;font-size:12px;max-height:200px;overflow:auto}
+#ag-r.on{display:block}#ag-r b{display:block;margin-top:5px}
+.ag-flash{animation:agf 1.1s}@keyframes agf{0%{box-shadow:0 0 0 4px #d4af37aa}100%{box-shadow:0 0 0 0 #d4af3700}}
+@media print{#ag-btn,#ag-pnl{display:none!important}}
+`;
+const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
+const raiz=document.createElement('div');
+raiz.innerHTML=`<button id="ag-btn" aria-label="Abrir o Ágape Copilot"><span>✦</span> Copilot</button>
+<div id="ag-pnl" role="dialog" aria-label="Assistente ${NOME}">
+ <div id="ag-h"><div class="x"><button id="ag-rg" title="Regras do agente (LGPD)">⚖ Regras</button><button id="ag-lp" title="Apagar a memória da conversa">🗑 Limpar</button><button id="ag-fx" aria-label="Fechar">✕</button></div>
+ <b>✦ Ágape Copilot</b><div id="ag-b">Navegação Inteligente e Automação Operacional</div><div id="ag-b2">🧭 Abre a tela com filtros · ⚙ Executa com confirmação · 🧠 Regras LGPD · 🗂 Memória · 🛠 Ferramentas</div><div id="ag-ctx"></div></div>
+ <div id="ag-r"></div>
+ <div id="ag-m" aria-live="polite"></div>
+ <div id="ag-ch"></div>
+ <form id="ag-f"><input id="ag-i" autocomplete="off" maxlength="200" placeholder="Diga o que precisa. Eu abro a tela e faço…"><button>Enviar</button></form>
+</div>`;
+document.body.appendChild(raiz);
+const $=id=>document.getElementById(id);
+$('ag-r').innerHTML='<b style="margin:0">Regras do agente (valem sempre):</b>'+REGRAS.map((r,i)=>`<b>${i+1}. ${esc(r[0])}</b>${esc(r[1])}`).join('')+'<div class="mut" style="margin-top:6px">Demonstração: o agente roda neste navegador, sem IA externa e sem enviar dados para fora. Na versão real, o "cérebro" pode ser um modelo de IA (por exemplo Gemini) ligado à API do sistema, com as mesmas regras.</div>';
+
+function acoesHtml(a){return (a||[]).map((x,i)=>`<button class="ag-go" data-v="${x.v}" data-t="${x.t}">➜ ${esc(x.rot)}</button>`).join('')}
+function msgHtml(m,i){
+  if(m.r==='u')return `<div class="ag-u">${esc(m.t)}</div>`;
+  const conf=(m.conf&&M.pend&&i===M.msgs.length-1)?'<div class="ag-cf"><button type="button" class="ag-ok">✅ Confirmar</button><button type="button" class="ag-no">✖ Cancelar</button></div>':'';
+  return `<div class="ag-a">${m.t}${(m.tools||[]).map(t=>`<div class="ag-t">🛠 ${esc(t.f)}(${esc(t.a)}) → ${esc(t.r)}</div>`).join('')}${acoesHtml(m.acoes)}${conf}</div>`;
+}
+function chips(){
+  const ex=souRH()?['Mostre os atestados pendentes','Abra o banco de horas da Ana','Quem está atrasado hoje?','Aprove o atestado da Fernanda','Quem está de férias próximas?','Exporte a folha em CSV','A Mariana trabalha amanhã?'].concat(TEM_RH?['Abra os afastamentos','Onde faço uma admissão?']:[])
+    :['Onde envio um atestado?','Qual é o meu saldo de horas?','Quando é a minha próxima folga?','Esqueci de bater o ponto. O que faço?','Onde vejo o comprovante da batida?'];
+  $('ag-ch').innerHTML=ex.map(e=>`<button type="button" class="ag-chip">${esc(e)}</button>`).join('');
+}
+function desenhar(){
+  const m=$('ag-m');
+  if(!M.msgs.length){const a=ajuda();M.msgs.push({r:'a',t:a.texto,tools:[],acoes:[]})}
+  m.innerHTML=M.msgs.map(msgHtml).join('');m.scrollTop=m.scrollHeight;
+  const c=M.ctx.colab?porId(M.ctx.colab):null;
+  $('ag-ctx').textContent=c?'🗂 Lembro que estamos falando de: '+c.nome:'';
+  chips();
+}
+function enviar(t){
+  t=String(t||'').trim();if(!t)return;
+  M.msgs.push({r:'u',t});desenhar();
+  const m=$('ag-m');const p=document.createElement('div');p.className='ag-a mut';p.textContent='Pensando…';m.appendChild(p);m.scrollTop=m.scrollHeight;
+  setTimeout(()=>{
+    let r;try{r=responder(t)}catch(e){r=R('Tive um problema para entender essa frase. Tente de outro jeito.',[{f:'erro',a:'',r:String(e&&e.message||e)}],[])}
+    if(r.tools&&r.tools.some(x=>/^consultar_(colaborador|calendario|banco|ponto|atestados|salario)/.test(x.f))){try{log('Assistente','Consulta: '+r.tools.map(x=>x.f).filter((v,i,a)=>a.indexOf(v)===i).join(', '))}catch(e){}}
+    let extra='';
+    if(r.nav){
+      try{ir(r.nav.v,r.nav.t,r.nav.filtro,r.nav.marc)}catch(e){}
+      const tl=TELAS.find(x=>x.v===r.nav.v&&x.t===r.nav.t);
+      extra='<div class="ag-nav">🧭 Abri <b>'+esc(tl?tl.r:r.nav.t)+'</b>'+(r.nav.filtro?' já com o filtro <b>'+esc(r.nav.filtro.rot)+'</b>':'')+'.</div>';
+    }
+    M.msgs.push({r:'a',t:r.texto+extra,tools:r.tools,acoes:r.acoes,conf:r.conf});guardar();desenhar();
+  },380);
+}
+function ir(v,t,filtro,marc){
+  FILT=filtro&&filtro.termos&&filtro.termos.length?{v,t,termos:filtro.termos,rot:filtro.rot}:null;
+  if(marc)marcFiltro=marc;
+  if(v==='rh'){view='rh';rhTela=t}else{view='col';tela=t}
+  try{render()}catch(e){}
+  const a=document.getElementById('app');if(a){a.classList.remove('ag-flash');void a.offsetWidth;a.classList.add('ag-flash');if(innerWidth<760)window.scrollTo({top:0,behavior:'smooth'})}
+  if(innerWidth<760)$('ag-pnl').classList.remove('on');
+  chips();
+}
+$('ag-btn').onclick=()=>{$('ag-pnl').classList.toggle('on');desenhar();if($('ag-pnl').classList.contains('on'))$('ag-i').focus()};
+$('ag-fx').onclick=()=>$('ag-pnl').classList.remove('on');
+$('ag-rg').onclick=()=>$('ag-r').classList.toggle('on');
+$('ag-lp').onclick=()=>{M={msgs:[],ctx:{colab:null,assunto:''}};guardar();desenhar()};
+$('ag-f').onsubmit=e=>{e.preventDefault();const i=$('ag-i');const t=i.value;i.value='';enviar(t)};
+$('ag-pnl').addEventListener('click',e=>{
+  const g=e.target.closest('.ag-go');if(g){ir(g.dataset.v,g.dataset.t);return}
+  if(e.target.closest('.ag-ok')){const h=executar();M.msgs.push({r:'a',t:h,tools:[],acoes:[]});guardar();desenhar();return}
+  if(e.target.closest('.ag-no')){M.pend=null;M.msgs.push({r:'a',t:'Tudo bem, <b>cancelei</b>. Nada foi alterado.',tools:[],acoes:[]});guardar();desenhar();return}
+  const c=e.target.closest('.ag-chip');if(c)enviar(c.textContent);
+});
+/* troca de perfil (app/RH): atualiza as sugestões */
+['bCol','bRh'].forEach(id=>{const b=document.getElementById(id);if(b)b.addEventListener('click',()=>setTimeout(chips,50))});
+window.__agente={responder,buscarTela,feriados};
+})();
+
+</script>
 </body>
 </html>
