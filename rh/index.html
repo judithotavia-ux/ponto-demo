@@ -532,7 +532,7 @@ function addRhData(s){
   if(!s.xid)s.xid={a:3,f:4};
   if(s.atestados&&!s.atestados.some(a=>a.id===3)){s.atestados.push({id:3,colab:8,ini:ymd(addDias(hoje,-2)),dias:20,motivo:'Cirurgia no joelho',arq:'laudo_lucas.pdf',status:'Pendente',em:ymd(hoje)});if(s.nid)s.nid.a=Math.max(s.nid.a,4)}
 }
-const _seed=seed;seed=function(){const s=_seed();addRhData(s);addFerias(s);return s};
+const _seed=seed;seed=function(){const s=_seed();addRhData(s);addFerias(s);addMov(s);return s};
 const _colab=colab;colab=function(id){return S.colabs.find(c=>c.id===id)||(S.desligados||[]).find(c=>c.id===id)};
 function afastadoEm(c,ds){return (S.afast||[]).some(a=>{if(a.colab!==c.id)return false;const f=a.ret?ymd(addDias(new Date(a.ret+'T12:00:00'),-1)):ymd(addDias(new Date(a.ini+'T12:00:00'),a.dias-1));return ds>=a.ini&&ds<=f})}
 const _ab=abonado;abonado=function(c,ds){return _ab(c,ds)||afastadoEm(c,ds)};
@@ -776,9 +776,278 @@ function feriasCard(){
 }
 const _rr=renderRh;renderRh=function(){let h=_rr();if(alertasFerias().length)h=h.replace('🏖 Férias</button>','🏖 Férias 🔴</button>');return h};
 
+/* ---------- MOVIMENTAÇÕES DE PESSOAL + FECHAMENTO DE FOLHA (demonstração) ---------- */
+const R2=v=>Math.round(v*100)/100;
+const csvn=v=>R2(v).toFixed(2).replace('.',',');
+const ymAtual=()=>ymd(new Date()).slice(0,7);
+const ymAnterior=()=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);return ymd(d).slice(0,7)};
+const mesNome=ym=>MESES[+ym.slice(5,7)-1]+'/'+ym.slice(0,4);
+const covInicio=()=>(S.batidas||[]).reduce((m,b)=>{const d=ymd(new Date(b.ts));return d<m?d:m},'9999-99-99');
+const ovDias=(a,b,c,d)=>{const i=a>c?a:c,f=b<d?b:d;return i>f?0:difDias(i,f)+1};
+const gestorLogado=()=>window.__perm&&window.__perm.logado&&window.__perm.logado()&&window.__perm.perfil()==='Gestor de Equipe';
+const podeTela=t=>!window.__perm||window.__perm.pode('rh',t);
+const meuColab=()=>(S.colabs||[]).find(c=>c.id===S.me);
+
+/* ===================== MOVIMENTAÇÕES ===================== */
+const MOVT={promocao:'Promoção',setor:'Mudança de setor',escala:'Mudança de escala',empresa:'Transferência de empresa',reajuste:'Reajuste salarial'};
+let movTipo='promocao',histColab=null;
+function addMov(s){
+  if(!s.xid)s.xid={a:3,f:4};if(!s.xid.mv)s.xid.mv=10;
+  if(s.mov)return;
+  const h=new Date(),d=k=>ymd(addDias(h,k));
+  s.mov=[
+   {id:1,colab:1,tipo:'promocao',de:{cargo:'Assistente Financeiro',sal:3900},para:{cargo:'Analista Financeiro',sal:5200},vig:d(-400),just:'Promoção por desempenho e ampliação de responsabilidades.',status:'Aplicada',por:'Patrícia Nogueira',em:d(-410),dec:d(-405)},
+   {id:2,colab:3,tipo:'setor',de:{setor:'Recepção'},para:{setor:'Atendimento'},vig:d(-200),just:'Reorganização da área de atendimento ao público.',status:'Aplicada',por:'Patrícia Nogueira',em:d(-210),dec:d(-205)},
+   {id:3,colab:4,tipo:'reajuste',de:{sal:4000},para:{sal:4300},vig:d(-120),just:'Reajuste conforme acordo coletivo da categoria.',status:'Aplicada',por:'Patrícia Nogueira',em:d(-130),dec:d(-125)},
+   {id:4,colab:8,tipo:'promocao',de:{cargo:'Vendedor',sal:2800},para:{cargo:'Vendedor Sênior',sal:3200},vig:d(5),just:'Meta batida por 3 trimestres seguidos.',status:'Pendente',por:'Ana Beatriz Souza',em:d(-2)},
+   {id:5,colab:6,tipo:'escala',de:{escala:'6x1'},para:{escala:'5x2'},vig:d(20),just:'Mudança de rota com acordo individual assinado.',status:'Agendada',por:'Patrícia Nogueira',em:d(-6),dec:d(-4)}];
+}
+const MCAMPOS={promocao:['cargo','sal'],setor:['setor'],escala:['escala'],empresa:['emp'],reajuste:['sal']};
+function textoMov(m,mascarar){
+  const e=id=>((S.empresas||[]).find(x=>x.id===id)||{}).nome||('Empresa '+id);
+  const sal=v=>mascarar?'—':brl(v);
+  if(m.tipo==='promocao')return `${esc(m.de.cargo||'')} → <b>${esc(m.para.cargo||m.de.cargo||'')}</b>${m.para.sal?` · salário ${sal(m.de.sal)} → <b>${sal(m.para.sal)}</b>`:' · <span class="mut">salário a definir pelo RH</span>'}`;
+  if(m.tipo==='setor')return `${esc(m.de.setor||'')} → <b>${esc(m.para.setor)}</b>`;
+  if(m.tipo==='escala')return `${esc(m.de.escala)} → <b>${esc(m.para.escala)}</b>`;
+  if(m.tipo==='empresa')return `${esc(e(m.de.emp))} → <b>${esc(e(m.para.emp))}</b>`;
+  return `${sal(m.de.sal)} → <b>${sal(m.para.sal)}</b>`;
+}
+function aplicarMov(m){
+  const c=colab(m.colab);if(!c)return;const p=m.para;
+  if(m.tipo==='promocao'){if(p.cargo)c.cargo=p.cargo;if(p.sal)c.sal=p.sal}
+  else if(m.tipo==='setor')c.setor=p.setor;
+  else if(m.tipo==='escala')c.escala=p.escala;
+  else if(m.tipo==='empresa')c.emp=p.emp;
+  else if(m.tipo==='reajuste')c.sal=p.sal;
+  m.status='Aplicada';m.aplicadaEm=ymd(new Date());
+  S.notifs.unshift({id:S.nid.n++,colab:c.id,txt:'Sua movimentação ('+MOVT[m.tipo].toLowerCase()+') entrou em vigor em '+dtBR(m.vig)+'.',em:ymd(new Date())});
+  evento('S-2206','Alteração contratual de '+c.nome+' ('+MOVT[m.tipo].toLowerCase()+', simulado)');
+  log('RH','Movimentação aplicada: '+MOVT[m.tipo]+' de '+c.nome);
+}
+function aplicarVigentes(){let k=0;(S.mov||[]).forEach(m=>{if(m.status==='Agendada'&&m.vig<=ymd(new Date())){aplicarMov(m);k++}});if(k)save();return k}
+function criarMov(o,dry){
+  const c=colab(o.colab);if(!c||(S.desligados||[]).some(x=>x.id===c.id))return{ok:false,err:'Colaborador não encontrado ou desligado.'};
+  const gest=gestorLogado(),me=meuColab();
+  if(gest){
+    if(me&&c.setor!==me.setor)return{ok:false,err:'O Gestor de Equipe só solicita movimentações para a própria equipe (setor '+me.setor+').'};
+    if(!['promocao','setor','escala'].includes(o.tipo))return{ok:false,err:'Esse tipo de movimentação é solicitado ao RH.'};
+  }
+  if(!MOVT[o.tipo])return{ok:false,err:'Tipo de movimentação inválido.'};
+  if(!o.vig)return{ok:false,err:'Informe a data de vigência.'};
+  if(!o.just||o.just.trim().length<10)return{ok:false,err:'Escreva a justificativa (pelo menos 10 letras).'};
+  const p={},de={};
+  if(o.tipo==='promocao'){
+    if(!o.para.cargo||!o.para.cargo.trim())return{ok:false,err:'Informe o novo cargo.'};
+    p.cargo=o.para.cargo.trim();de.cargo=c.cargo;de.sal=c.sal;
+    if(o.para.sal){if(+o.para.sal<c.sal)return{ok:false,err:'Redução de salário não é permitida (art. 7º, VI, da Constituição e art. 468 da CLT).'};p.sal=+o.para.sal}
+    else if(!gest)return{ok:false,err:'Informe o novo salário da promoção.'};
+    if(p.cargo===c.cargo&&(!p.sal||p.sal===c.sal))return{ok:false,err:'Nada muda: informe um cargo ou salário diferente.'};
+  }else if(o.tipo==='setor'){
+    if(!o.para.setor||!o.para.setor.trim())return{ok:false,err:'Informe o novo setor.'};
+    p.setor=o.para.setor.trim();de.setor=c.setor;if(p.setor===c.setor)return{ok:false,err:'O colaborador já está nesse setor.'};
+  }else if(o.tipo==='escala'){
+    if(!ESC[o.para.escala])return{ok:false,err:'Escala inválida.'};
+    p.escala=o.para.escala;de.escala=c.escala;if(p.escala===c.escala)return{ok:false,err:'O colaborador já está nessa escala.'};
+  }else if(o.tipo==='empresa'){
+    p.emp=+o.para.emp;de.emp=c.emp;if(p.emp===c.emp||!(S.empresas||[]).some(e=>e.id===p.emp))return{ok:false,err:'Escolha outra empresa.'};
+  }else{
+    p.sal=+o.para.sal;de.sal=c.sal;if(!(p.sal>0))return{ok:false,err:'Informe o novo salário.'};
+    if(p.sal<c.sal)return{ok:false,err:'Redução de salário não é permitida (art. 7º, VI, da Constituição e art. 468 da CLT).'};
+    if(p.sal===c.sal)return{ok:false,err:'O salário informado é igual ao atual.'};
+  }
+  if((S.mov||[]).some(m=>m.colab===c.id&&m.tipo===o.tipo&&(m.status==='Pendente'||m.status==='Agendada')))return{ok:false,err:'Já existe uma movimentação desse tipo em aberto para '+c.nome+'.'};
+  if(dry)return{ok:true,dry:true,de,para:p,colab:c};
+  const m={id:S.xid.mv++,colab:c.id,tipo:o.tipo,de,para:p,vig:o.vig,just:o.just.trim(),status:'Pendente',por:o.por||(me?me.nome:'RH'),em:ymd(new Date())};
+  S.mov.unshift(m);log(m.por,'Solicitou '+MOVT[o.tipo].toLowerCase()+' de '+c.nome+' (vigência '+dtBR(o.vig)+')');save();
+  const aviso=(window.__folha&&window.__folha.fechada(o.vig.slice(0,7))&&o.vig<=ymd(new Date()))?' A competência '+mesNome(o.vig.slice(0,7))+' já está fechada: o efeito financeiro vai para a próxima folha.':'';
+  return{ok:true,m,aviso};
+}
+function decidirMov(id,dec,salInformado){
+  const m=(S.mov||[]).find(x=>x.id===id);if(!m||m.status!=='Pendente')return{ok:false,err:'Essa movimentação não está pendente.'};
+  if(window.__perm&&!window.__perm.pode('rh','$mov'))return{ok:false,err:'Só o Analista de RH aprova movimentações.'};
+  const c=colab(m.colab),nm=c?c.nome:'?';
+  if(dec==='Recusada'){m.status='Recusada';m.dec=ymd(new Date());log('RH','Recusou '+MOVT[m.tipo].toLowerCase()+' de '+nm);save();return{ok:true,m,nm}}
+  if((m.tipo==='promocao'||m.tipo==='reajuste')&&!m.para.sal){
+    const v=+salInformado;if(!(v>0))return{ok:false,err:'Informe o novo salário para aprovar a promoção.'};
+    if(c&&v<c.sal)return{ok:false,err:'Redução de salário não é permitida.'};m.para.sal=v}
+  m.dec=ymd(new Date());m.aprovadaPor='RH';
+  if(m.vig<=ymd(new Date()))aplicarMov(m);else m.status='Agendada';
+  log('RH','Aprovou '+MOVT[m.tipo].toLowerCase()+' de '+nm+' ('+m.status.toLowerCase()+')');save();return{ok:true,m,nm};
+}
+function historicoDe(c){
+  const L=[];if(c.adm)L.push({d:c.adm,t:'Admissão',x:esc(c.cargo?'Admitido(a) na empresa':'')});
+  (S.mov||[]).filter(m=>m.colab===c.id&&m.status==='Aplicada').forEach(m=>L.push({d:m.vig,t:MOVT[m.tipo],x:textoMov(m,gestorLogado()),j:m.just}));
+  (S.ferias||[]).filter(f=>f.colab===c.id&&f.status!=='Cancelada'&&sitF(f)==='Concluída').forEach(f=>L.push({d:f.ini,t:'Férias',x:`${f.dias} dia(s) de descanso`}));
+  return L.sort((a,b)=>a.d<b.d?1:-1);
+}
+X.mov=function(){
+  aplicarVigentes();
+  const gest=gestorLogado(),me=meuColab(),podeDec=podeTela('$mov');
+  const equipe=S.colabs.filter(c=>!gest||!me||c.setor===me.setor);
+  const ids=new Set(equipe.map(c=>c.id)),M=(S.mov||[]).filter(m=>!gest||ids.has(m.colab));
+  const nome=id=>{const c=colab(id);return c?c.nome:'?'};
+  const pend=M.filter(m=>m.status==='Pendente').length,agen=M.filter(m=>m.status==='Agendada').length,mes=ymAtual(),apl=M.filter(m=>m.status==='Aplicada'&&(m.aplicadaEm||m.vig).slice(0,7)===mes).length;
+  const tipos=Object.keys(MOVT).filter(k=>!gest||['promocao','setor','escala'].includes(k));
+  if(!tipos.includes(movTipo))movTipo=tipos[0];
+  const setores=[...new Set(S.colabs.map(c=>c.setor))];
+  const hc=histColab&&equipe.find(c=>c.id===histColab)?histColab:(equipe[0]||{}).id,hcc=equipe.find(c=>c.id===hc);
+  const linhas=M.map(m=>{const c=colab(m.colab)||{};const st={Pendente:'t-am',Agendada:'t-az',Aplicada:'t-ok',Recusada:'t-no',Cancelada:'t-cz'}[m.status];
+    const precisaSal=(m.tipo==='promocao'||m.tipo==='reajuste')&&!m.para.sal;
+    const acoes=m.status==='Pendente'?`${podeDec?`${precisaSal?`<input type="number" id="xmS${m.id}" placeholder="Novo salário" style="width:120px;margin:0 4px 0 0;padding:4px">`:''}<button class="btn ok sm" data-xact="mvAprova" data-id="${m.id}">Aprovar</button> <button class="btn no sm" data-xact="mvRecusa" data-id="${m.id}">Recusar</button> `:''}<button class="btn sec sm" data-xact="mvCancela" data-id="${m.id}">Cancelar</button>`:m.status==='Agendada'?`<button class="btn sec sm" data-xact="mvCancela" data-id="${m.id}">Cancelar</button>`:'';
+    return `<tr><td>${esc(nome(m.colab))}<div class="mut">${esc(c.setor||'')}</div></td><td>${MOVT[m.tipo]}</td><td>${textoMov(m,gest)}<div class="mut">${esc(m.just)}</div></td><td>${dtBR(m.vig)}</td><td>${esc(m.por)}<div class="mut">${dtBR(m.em)}</div></td><td><span class="tag ${st}">${m.status}</span></td><td>${acoes}</td></tr>`}).join('');
+  const hist=hcc?historicoDe(hcc).map(h=>`<div style="display:flex;gap:10px;margin:6px 0"><span class="tag t-az" style="height:fit-content">${dtBR(h.d)}</span><div><b>${h.t}</b>${h.x?`<div>${h.x}</div>`:''}${h.j?`<div class="mut">${esc(h.j)}</div>`:''}</div></div>`).join(''):'';
+  const vis=f=>MCAMPOS[movTipo].includes(f)?'':'display:none';
+  return `<h2>Movimentações de pessoal</h2>
+  <div class="kpis"><div class="kpi t-am"><b>${pend}</b>Aguardando aprovação</div><div class="kpi t-az"><b>${agen}</b>Agendadas</div><div class="kpi t-ok"><b>${apl}</b>Aplicadas no mês</div><div class="kpi t-cz"><b>${equipe.length}</b>${gest?'Pessoas da equipe':'Colaboradores'}</div></div>
+  ${gest?'<div class="card" style="background:#eef6ff"><b>Perfil Gestor de Equipe:</b> você solicita promoção, mudança de setor e de escala para a sua equipe. O RH aprova e define o salário. Valores de salário ficam ocultos para o seu perfil.</div>':''}
+  <table><tr><th>Colaborador</th><th>Tipo</th><th>De → Para</th><th>Vigência</th><th>Solicitado por</th><th>Situação</th><th></th></tr>${linhas||'<tr><td colspan="7" class="mut">Nenhuma movimentação.</td></tr>'}</table>
+  <div class="card"><h3>Nova movimentação</h3><div class="row"><div><label>Colaborador</label><select id="xmColab">${equipe.map(c=>`<option value="${c.id}">${esc(c.nome)} · ${esc(c.cargo)}</option>`).join('')}</select></div>
+   <div><label>Tipo</label><select id="xmTipo">${tipos.map(k=>`<option value="${k}" ${k===movTipo?'selected':''}>${MOVT[k]}</option>`).join('')}</select></div>
+   <div><label>Vigência (a partir de)</label><input id="xmVig" type="date" value="${ymd(new Date())}"></div></div>
+  <div class="row"><div style="${vis('cargo')}"><label>Novo cargo</label><input id="xmCargo" placeholder="Ex.: Analista Sênior"></div>
+   <div style="${vis('sal')}${gest?';display:none':''}"><label>${movTipo==='reajuste'?'Novo salário (R$)':'Novo salário (R$, opcional para o gestor)'}</label><input id="xmSal" type="number" step="0.01"></div>
+   <div style="${vis('setor')}"><label>Novo setor</label><input id="xmSetor" list="xmSetores" placeholder="Ex.: Financeiro"><datalist id="xmSetores">${setores.map(s=>`<option>${esc(s)}</option>`).join('')}</datalist></div>
+   <div style="${vis('escala')}"><label>Nova escala</label><select id="xmEsc">${Object.keys(ESC).map(k=>`<option>${k}</option>`).join('')}</select></div>
+   <div style="${vis('emp')}"><label>Nova empresa</label><select id="xmEmp">${S.empresas.map(e=>`<option value="${e.id}">${esc(e.nome)}</option>`).join('')}</select></div></div>
+  <label>Justificativa (obrigatória)</label><textarea id="xmJust" rows="2" placeholder="Motivo da movimentação"></textarea>
+  <button class="btn" data-xact="mvNova">${gest?'Solicitar ao RH':'Registrar movimentação'}</button>
+  <div class="mut" style="margin-top:6px">Regras conferidas: salário não pode ser reduzido (CF art. 7º, VI; CLT art. 468); toda alteração de cargo, salário ou setor gera o evento S-2206 do eSocial (simulado) e fica na Auditoria; movimentações futuras são aplicadas sozinhas na data de vigência.</div></div>
+  <div class="card"><h3>Histórico funcional</h3><div class="row"><div><label>Colaborador</label><select id="xmHist">${equipe.map(c=>`<option value="${c.id}" ${c.id===hc?'selected':''}>${esc(c.nome)}</option>`).join('')}</select></div></div>${hist||'<div class="mut">Sem registros.</div>'}</div>${rev()}`;
+};
+
+/* ===================== FECHAMENTO DE FOLHA ===================== */
+let folhaYm=null;
+const FAIXAS_INSS=[[1518,.075],[2793.88,.09],[4190.83,.12],[8157.41,.14]];
+function calcInss(b){let t=0,ant=0;for(const [lim,al] of FAIXAS_INSS){if(b>ant)t+=(Math.min(b,lim)-ant)*al;ant=lim}return R2(t)}
+function calcIrrf(b){const base=b;if(base<=2259.20)return 0;if(base<=2826.65)return R2(base*.075-169.44);if(base<=3751.05)return R2(base*.15-381.44);if(base<=4664.68)return R2(base*.225-662.77);return R2(base*.275-896.00)}
+function calcColab(c,ym){
+  const dias=new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate(),ini=ym+'-01',fim=ym+'-'+p2(dias),h=ymd(new Date()),cov=covInicio();
+  let saldo=0,faltas=0;
+  for(let d=1;d<=dias;d++){const ds=ym+'-'+p2(d);if(ds>=h)break;if(ds<cov||abonado(c,ds))continue;const t=trabalhado(c,ds,false),e=esperado(c,ds);saldo+=t-e;if(e>0&&!doDia(c,ds).length&&!abonado(c,ds))faltas++}
+  const sal=c.sal,vh=sal/220,extras=R2(Math.max(0,saldo)/60*vh*1.5),descHoras=R2(Math.max(0,-saldo)/60*vh);
+  let ferDias=0,ferAdd=0;
+  for(const f of (S.ferias||[])){if(f.colab!==c.id||f.status==='Cancelada')continue;const ov=ovDias(f.ini,fimF(f),ini,fim);if(ov>0){ferDias+=ov;ferAdd+=sal/30*ov/3}if(f.abono&&f.ini>=ini&&f.ini<=fim)ferAdd+=sal/30*f.abono*(4/3)}
+  let afDias=0,descAf=0;
+  for(const a of (S.afast||[])){if(a.colab!==c.id)continue;const f=a.ret?ymd(addDias(new Date(a.ret+'T12:00:00'),-1)):ymd(addDias(new Date(a.ini+'T12:00:00'),a.dias-1));const ov=ovDias(a.ini,f,ini,fim);if(ov>0){afDias+=ov;if(a.tipo!=='maternidade'){const emp=ovDias(a.ini,ymd(addDias(new Date(a.ini+'T12:00:00'),14)),ini,fim);descAf+=sal/30*Math.max(0,ov-emp)}}}
+  ferAdd=R2(ferAdd);descAf=R2(descAf);
+  const bruto=R2(sal+extras+ferAdd-descHoras-descAf),inss=calcInss(bruto),irrf=calcIrrf(bruto-inss),fgts=R2(bruto*.08);
+  return{id:c.id,mat:c.mat,nome:c.nome,setor:c.setor,cargo:c.cargo,sal,extras,fer:ferAdd,ferDias,desc:R2(descHoras+descAf),faltas,afDias,bruto,inss,irrf,fgts,liq:R2(bruto-inss-irrf)};
+}
+const totais=rows=>({bruto:R2(rows.reduce((s,r)=>s+r.bruto,0)),inss:R2(rows.reduce((s,r)=>s+r.inss,0)),irrf:R2(rows.reduce((s,r)=>s+r.irrf,0)),liq:R2(rows.reduce((s,r)=>s+r.liq,0)),fgts:R2(rows.reduce((s,r)=>s+r.fgts,0)),n:rows.length});
+function ensureFolha(){
+  if(!S.folha)S.folha={};
+  const pm=ymAnterior();
+  if(!S.folha[pm]){const rows=S.colabs.map(c=>calcColab(c,pm));S.folha[pm]={status:'Fechada',rows,tot:totais(rows),fechadaEm:ymd(addDias(new Date(),-24)),por:'Patrícia Nogueira',pub:true,hist:[],demo:true}}
+}
+const fechada=ym=>!!(S.folha&&S.folha[ym]&&S.folha[ym].status==='Fechada');
+function conferencia(ym){
+  const L=[],h=ymd(new Date()),cov=covInicio(),dias=new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate(),ini=ym+'-01',fim=ym+'-'+p2(dias);
+  const nom=id=>(colab(id)||{}).nome||'?';
+  const imp=[];for(const c of S.colabs)for(let d=1;d<=dias;d++){const ds=ym+'-'+p2(d);if(ds>=h)break;if(ds<cov)continue;if(impar(c,ds))imp.push(primeiroNome(c)+' ('+dtBR(ds).slice(0,5)+')')}
+  if(imp.length)L.push({n:'bloq',txt:`<b>${imp.length} dia(s) com batida faltando</b>: ${esc(imp.slice(0,4).join(', '))}${imp.length>4?'…':''}.`,tela:'ajustes',bt:'Resolver ajustes'});
+  const aj=S.ajustes.filter(a=>a.status==='Pendente');if(aj.length)L.push({n:'bloq',txt:`<b>${aj.length} ajuste(s) de ponto</b> aguardando aprovação (${esc(aj.map(a=>nom(a.colab).split(' ')[0]).join(', '))}).`,tela:'ajustes',bt:'Aprovar ajustes'});
+  const at=S.atestados.filter(a=>a.status==='Pendente');if(at.length)L.push({n:'bloq',txt:`<b>${at.length} atestado(s)</b> aguardando aprovação (${esc(at.map(a=>nom(a.colab).split(' ')[0]).join(', '))}). Eles mudam o abono dos dias.`,tela:'atestados',bt:'Aprovar atestados'});
+  const mp=(S.mov||[]).filter(m=>m.status==='Pendente'&&m.vig<=fim);if(mp.length)L.push({n:'aviso',txt:`<b>${mp.length} movimentação(ões)</b> pendente(s) com vigência até o fim do mês (${esc(mp.map(m=>nom(m.colab).split(' ')[0]).join(', '))}). Só entram na folha se forem aprovadas antes do fechamento.`,tela:'mov',bt:'Ver movimentações'});
+  const ma=(S.mov||[]).filter(m=>m.status==='Agendada'&&m.vig>=ini&&m.vig<=fim);if(ma.length)L.push({n:'info',txt:`${ma.length} movimentação(ões) agendada(s) no mês (${esc(ma.map(m=>nom(m.colab).split(' ')[0]+': '+MOVT[m.tipo].toLowerCase()).join('; '))}). Entram na folha da data de vigência em diante.`});
+  const fe=(S.ferias||[]).filter(f=>f.status!=='Cancelada'&&ovDias(f.ini,fimF(f),ini,fim)>0);if(fe.length)L.push({n:'info',txt:`Férias no mês: ${esc(fe.map(f=>nom(f.colab).split(' ')[0]).join(', '))} (1/3 constitucional e abono entram no cálculo).`});
+  const af=(S.afast||[]).filter(a=>ovDias(a.ini,a.ret?ymd(addDias(new Date(a.ret+'T12:00:00'),-1)):ymd(addDias(new Date(a.ini+'T12:00:00'),a.dias-1)),ini,fim)>0);if(af.length)L.push({n:'info',txt:`Afastamentos no mês: ${esc(af.map(a=>nom(a.colab).split(' ')[0]).join(', '))}. A empresa paga os 15 primeiros dias; do 16º em diante é o INSS.`});
+  const ad=(S.admissoes||[]).filter(a=>a.status==='Concluída'&&a.inicio&&a.inicio.slice(0,7)===ym),de=(S.desligados||[]).filter(c=>c.deslig&&c.deslig.data.slice(0,7)===ym);
+  if(ad.length||de.length)L.push({n:'info',txt:`${ad.length} admissão(ões) e ${de.length} desligamento(s) no mês.`});
+  const fc=window.__ferias?window.__ferias.alertas().filter(a=>a.n==='crit').length:0;if(fc)L.push({n:'aviso',txt:`<b>${fc} alerta(s) crítico(s) de férias</b> (vencidas): risco de pagamento em dobro.`,tela:'ferias',bt:'Ver férias'});
+  if(!L.some(x=>x.n==='bloq'))L.unshift({n:'ok',txt:'Nenhuma pendência impede o fechamento.'});
+  return L;
+}
+const primeiroNome=c=>c.nome.split(' ')[0];
+const bloqueios=ym=>conferencia(ym).filter(x=>x.n==='bloq');
+function estadoFolha(ym){
+  ensureFolha();const f=S.folha[ym];
+  if(f&&f.status==='Fechada')return{status:'Fechada',rows:f.rows,tot:f.tot,f};
+  const rows=S.colabs.map(c=>calcColab(c,ym));return{status:'Aberta',rows,tot:totais(rows),f};
+}
+function fecharFolha(ym,por){
+  const b=bloqueios(ym);if(b.length)return{ok:false,err:'Há '+b.length+' pendência(s) que impedem o fechamento.',bloqueios:b};
+  if(fechada(ym))return{ok:false,err:'A competência já está fechada.'};
+  const rows=S.colabs.map(c=>calcColab(c,ym)),tot=totais(rows),prev=S.folha[ym]||{};
+  S.folha[ym]={status:'Fechada',rows,tot,fechadaEm:ymd(new Date()),por:por||'RH',pub:false,hist:(prev.hist||[]).concat([{ts:new Date().toISOString(),acao:'Fechamento',por:por||'RH'}])};
+  evento('S-1200','Remuneração da competência '+mesNome(ym)+' ('+rows.length+' trabalhadores, simulado)');evento('S-1299','Fechamento dos eventos periódicos de '+mesNome(ym)+' (simulado)');
+  log('RH','Fechou a folha de '+mesNome(ym)+' (bruto '+brl(tot.bruto)+', líquido '+brl(tot.liq)+')');save();return{ok:true,tot};
+}
+function reabrirFolha(ym,just){
+  if(!fechada(ym))return{ok:false,err:'A competência não está fechada.'};
+  if(!just||just.trim().length<10)return{ok:false,err:'Informe a justificativa da reabertura (pelo menos 10 letras).'};
+  const f=S.folha[ym];f.status='Aberta';f.pub=false;f.hist.push({ts:new Date().toISOString(),acao:'Reabertura',por:'RH',just:just.trim()});
+  evento('S-1298','Reabertura dos eventos periódicos de '+mesNome(ym)+' (simulado)');log('RH','Reabriu a folha de '+mesNome(ym)+': '+just.trim());save();return{ok:true};
+}
+function publicarFolha(ym){
+  const f=S.folha[ym];if(!f||f.status!=='Fechada')return{ok:false,err:'Feche a competência antes de publicar os contracheques.'};
+  if(f.pub)return{ok:false,err:'Os contracheques já foram publicados.'};
+  f.pub=true;S.colabs.forEach(c=>S.notifs.unshift({id:S.nid.n++,colab:c.id,txt:'Seu contracheque de '+mesNome(ym)+' está disponível.',em:ymd(new Date())}));
+  log('RH','Publicou os contracheques de '+mesNome(ym));save();return{ok:true};
+}
+window.__mov={criar:criarMov,decidir:decidirMov,historico:id=>{const c=colab(id);return c?historicoDe(c):[]},tipos:MOVT};
+window.__folha={ym:ymAtual,estado:estadoFolha,conferencia,bloqueios,fechar:fecharFolha,reabrir:reabrirFolha,publicar:publicarFolha,fechada,mes:mesNome};
+
+X.folha=function(){
+  aplicarVigentes();ensureFolha();
+  const cur=ymAtual(),prev=ymAnterior();if(!folhaYm||![cur,prev].includes(folhaYm))folhaYm=cur;
+  const ym=folhaYm,E=estadoFolha(ym),C=conferencia(ym),B=C.filter(x=>x.n==='bloq'),fch=E.status==='Fechada',f=E.f||{},h=ymd(new Date());
+  const ic={bloq:['⛔','t-no'],aviso:['⚠️','t-am'],info:['ℹ️','t-az'],ok:['✔','t-ok']};
+  const lin=E.rows.map(r=>`<tr><td>${r.mat}</td><td>${esc(r.nome)}<div class="mut">${esc(r.setor)} · ${esc(r.cargo)}</div></td><td>${brl(r.sal)}</td><td>${r.extras?brl(r.extras):'—'}</td><td>${r.fer?brl(r.fer)+(r.ferDias?` <span class="mut">(${r.ferDias}d)</span>`:''):'—'}</td><td class="${r.desc?'neg':''}">${r.desc?'-'+brl(r.desc):'—'}</td><td><b>${brl(r.bruto)}</b></td><td>${brl(r.inss)}</td><td>${brl(r.irrf)}</td><td><b>${brl(r.liq)}</b></td><td class="mut">${brl(r.fgts)}</td></tr>`).join('');
+  const T=E.tot,hist=(f.hist||[]).slice().reverse().map(x=>`<div class="mut">${dtBR(ymd(new Date(x.ts)))} ${hhmm(x.ts)} · ${x.acao} por ${esc(x.por)}${x.just?': '+esc(x.just):''}</div>`).join('');
+  return `<h2>Fechamento de folha</h2>
+  <div class="row no-print" style="align-items:center"><div><label>Competência</label><select id="xfComp"><option value="${cur}" ${ym===cur?'selected':''}>${mesNome(cur)} (atual)</option><option value="${prev}" ${ym===prev?'selected':''}>${mesNome(prev)} (anterior)</option></select></div>
+   <div style="align-self:end"><span class="tag ${fch?'t-ok':'t-am'}" style="font-size:13px;padding:5px 12px">${fch?'Fechada em '+dtBR(f.fechadaEm)+' por '+esc(f.por):'Aberta'}</span>${fch&&f.pub?' <span class="tag t-az">Contracheques publicados</span>':''}</div></div>
+  <div class="kpis"><div class="kpi t-az"><b>${T.n}</b>Colaboradores</div><div class="kpi t-ok"><b style="font-size:21px">${brl(T.bruto)}</b>Total bruto</div><div class="kpi t-am"><b style="font-size:21px">${brl(T.liq)}</b>Total líquido</div><div class="kpi t-cz"><b style="font-size:21px">${brl(T.bruto+T.fgts)}</b>Custo (bruto + FGTS)</div></div>
+  <div class="card"><h3>1 · Conferência antes de fechar ${fch?'<span class="tag t-ok">concluída</span>':''}</h3>${fch?'<div class="mut">Competência fechada: a conferência foi feita no fechamento.</div>':C.map(x=>`<div style="margin:6px 0"><span class="tag ${ic[x.n][1]}">${ic[x.n][0]}</span> ${x.txt}${x.tela&&podeTela(x.tela)?` <button class="btn sec sm" data-act="rh" data-t="${x.tela}">${x.bt}</button>`:''}</div>`).join('')}</div>
+  <div class="card"><h3>2 · Cálculo (estimativa ilustrativa)</h3><div style="overflow:auto"><table><tr><th>Mat.</th><th>Colaborador</th><th>Salário base</th><th>Horas extras</th><th>Férias (1/3 + abono)</th><th>Faltas e atrasos</th><th>Bruto</th><th>INSS</th><th>IRRF</th><th>Líquido</th><th>FGTS (empresa)</th></tr>${lin}
+   <tr style="background:#f3f8fa;font-weight:700"><td></td><td>Total</td><td></td><td></td><td></td><td></td><td>${brl(T.bruto)}</td><td>${brl(T.inss)}</td><td>${brl(T.irrf)}</td><td>${brl(T.liq)}</td><td>${brl(T.fgts)}</td></tr></table></div>
+   <div class="mut" style="margin-top:6px">Horas extras a 50% sobre o saldo positivo do mês; saldo negativo e faltas viram desconto; INSS e IRRF por tabela progressiva simplificada; FGTS de 8% é encargo da empresa. Na demonstração, dias sem dados de ponto são considerados regulares.</div></div>
+  <div class="card no-print"><h3>3 · Fechamento</h3>${fch?`<div style="margin-bottom:8px">A competência está <b>travada</b>: não é possível aprovar ajustes de ponto nem atestados com data nela. Para alterar, reabra com justificativa.</div>
+    <button class="btn" data-xact="flCsv">⬇ Exportar folha (CSV)</button> <button class="btn sec" data-xact="flPrint">🖨 Resumo para impressão</button> ${f.pub?'':'<button class="btn ok" data-xact="flPub">📨 Publicar contracheques</button>'}
+    <div class="row" style="margin-top:10px"><div><label>Justificativa para reabrir</label><input id="xfJust" placeholder="Ex.: correção de horas extras de um colaborador"></div><div style="align-self:end;flex:none"><button class="btn no" data-xact="flReabre">Reabrir competência</button></div></div>`
+   :`<button class="btn ok" data-xact="flFecha" ${B.length?'disabled':''}>🔒 Fechar competência de ${mesNome(ym)}</button> ${B.length?`<span class="mut">Resolva as ${B.length} pendência(s) acima para liberar o fechamento.</span>`:''}
+    ${ym===ymAtual()?`<div class="mut" style="margin-top:6px">O mês de ${mesNome(ym)} ainda não terminou (hoje é ${dtBR(h)}). A demonstração permite fechar antes do fim.</div>`:''}`}
+   ${hist?`<div style="margin-top:10px"><b>Histórico</b>${hist}</div>`:''}</div>
+  <div class="card"><h3>4 · Saídas e integrações</h3><div class="mut">Ao fechar, a demonstração gera os eventos <b>S-1200</b> (remuneração) e <b>S-1299</b> (fechamento) na fila do eSocial e libera a exportação para a folha de pagamento (Domínio, Totvs e outras, na versão completa). Os contracheques só ficam visíveis aos colaboradores depois de publicados.</div></div>${rev()}`;
+};
+function folhaCard(){
+  if(!podeTela('folha'))return '';
+  ensureFolha();const ym=ymAtual(),f=S.folha[ym],B=(f&&f.status==='Fechada')?[]:bloqueios(ym);
+  return `<div class="card"><h3>🧮 Folha de ${mesNome(ym)}</h3>${f&&f.status==='Fechada'?'<span class="tag t-ok">Fechada</span> competência travada.':`<span class="tag ${B.length?'t-no':'t-am'}">Aberta</span> ${B.length?B.length+' pendência(s) impedem o fechamento.':'Pronta para fechar.'}`}<br><button class="btn sm" data-act="rh" data-t="folha" style="margin-top:6px">Abrir fechamento de folha</button></div>`;
+}
+
+/* ---------- ações das telas ---------- */
+document.addEventListener('click',ev=>{ /* trava: competência fechada não aceita aprovação de ajuste/atestado */
+  const t=ev.target.closest('[data-act]');if(!t)return;const a=t.dataset.act;
+  if((a==='decAjuste'||a==='decAtest')&&t.dataset.d==='Aprovado'){
+    const x=(a==='decAjuste'?S.ajustes:S.atestados).find(z=>z.id==t.dataset.id),ds=x&&(x.data||x.ini);
+    if(ds&&fechada(ds.slice(0,7))){ev.stopImmediatePropagation();ev.preventDefault();alert('A folha de '+mesNome(ds.slice(0,7))+' está fechada. Reabra a competência (com justificativa) para aprovar este registro.')}}
+  if(a==='enviarAjuste'){const e=document.getElementById('ajData'),ds=e&&e.value;if(ds&&fechada(ds.slice(0,7))){ev.stopImmediatePropagation();ev.preventDefault();alert('A folha de '+mesNome(ds.slice(0,7))+' está fechada. Fale com o RH para reabrir a competência.')}}
+},true);
+document.addEventListener('click',ev=>{const t=ev.target.closest('[data-xact^="mv"],[data-xact^="fl"]');if(!t)return;const a=t.dataset.xact,id=+t.dataset.id;
+  if(a==='mvNova'){
+    const colabId=+val('xmColab'),tipo=document.getElementById('xmTipo').value;
+    const para={cargo:val('xmCargo'),sal:val('xmSal'),setor:val('xmSetor'),escala:val('xmEsc'),emp:val('xmEmp')};
+    const r=criarMov({colab:colabId,tipo,para,vig:val('xmVig'),just:val('xmJust')});
+    if(!r.ok){alert(r.err);return}if(r.aviso)alert('Movimentação registrada.'+r.aviso);render()}
+  else if(a==='mvAprova'){const e=document.getElementById('xmS'+id),r=decidirMov(id,'Aprovada',e?e.value:null);if(!r.ok){alert(r.err);return}render()}
+  else if(a==='mvRecusa'){const r=decidirMov(id,'Recusada');if(!r.ok){alert(r.err);return}render()}
+  else if(a==='mvCancela'){const m=S.mov.find(z=>z.id===id);if(m&&confirm('Cancelar esta movimentação?')){m.status='Cancelada';log('RH','Cancelou movimentação de '+(colab(m.colab)||{}).nome);save();render()}}
+  else if(a==='flFecha'){const r=fecharFolha(folhaYm,(meuColab()||{}).nome);if(!r.ok){alert(r.err);return}render()}
+  else if(a==='flReabre'){const r=reabrirFolha(folhaYm,val('xfJust'));if(!r.ok){alert(r.err);return}render()}
+  else if(a==='flPub'){const r=publicarFolha(folhaYm);if(!r.ok){alert(r.err);return}alert('Contracheques publicados. Os colaboradores foram avisados no app.');render()}
+  else if(a==='flPrint'){window.print()}
+  else if(a==='flCsv'){const E=estadoFolha(folhaYm);baixar('folha_'+folhaYm+'.csv',[['Matrícula','Colaborador','Setor','Cargo','Salário base','Horas extras','Férias (1/3 + abono)','Faltas e atrasos','Bruto','INSS','IRRF','Líquido','FGTS']].concat(E.rows.map(r=>[r.mat,r.nome,r.setor,r.cargo,csvn(r.sal),csvn(r.extras),csvn(r.fer),csvn(r.desc),csvn(r.bruto),csvn(r.inss),csvn(r.irrf),csvn(r.liq),csvn(r.fgts)])));log('RH','Exportou a folha de '+mesNome(folhaYm)+' (CSV)')}
+});
+document.addEventListener('change',ev=>{const e=ev.target;
+  if(e.id==='xmTipo'){movTipo=e.value;render()}
+  else if(e.id==='xmHist'){histColab=+e.value;render()}
+  else if(e.id==='xfComp'){folhaYm=e.value;render()}
+});
+
 /* ---------- liga tudo ---------- */
-RHM.splice(2,0,['adm','🧑‍💼 Admissão'],['dem','🚪 Demissão'],['afast','🏥 INSS e afastamentos'],['ferias','🏖 Férias']);RHM.push(['api','🔌 API e integrações']);
-const _rc=rhConteudo;rhConteudo=function(){const f=X[rhTela];if(f)return f();return rhTela==='atestados'?_rc()+atestadoPonte():rhTela==='dashboard'?_rc()+feriasCard():_rc()};
+RHM.splice(2,0,['adm','🧑‍💼 Admissão'],['dem','🚪 Demissão'],['afast','🏥 INSS e afastamentos'],['ferias','🏖 Férias']);RHM.push(['api','🔌 API e integrações']);RHM.splice(RHM.findIndex(r=>r[0]==='ferias')+1,0,['mov','🔁 Movimentações'],['folha','🧮 Fechamento de folha']);
+const _rc=rhConteudo;rhConteudo=function(){const f=X[rhTela];if(f)return f();return rhTela==='atestados'?_rc()+atestadoPonte():rhTela==='dashboard'?_rc()+feriasCard()+folhaCard():_rc()};
 const val=id=>{const e=document.getElementById(id);return e?e.value:''};
 document.addEventListener('click',ev=>{const t=ev.target.closest('[data-xact]');if(!t)return;const a=t.dataset.xact,id=+t.dataset.id;
   if(a==='admNova'){const nome=val('xaNome').trim(),cargo=val('xaCargo').trim();if(!nome||!cargo){alert('Informe o nome e o cargo.');return}
@@ -812,9 +1081,374 @@ document.addEventListener('change',ev=>{const e=ev.target,c=e.classList;if(!c)re
   else if(c.contains('xasoret')){const a=S.afast.find(z=>z.id==e.dataset.id);a.asoRet=e.checked;save();render()}
 });
 if(!S.admissoes)addRhData(S);else addRhData(S);
-addFerias(S);
+addFerias(S);addMov(S);ensureFolha();
 if(S.me&&!S.colabs.find(c=>c.id===S.me))S.me=S.colabs[0].id;
 save();render();
+})();
+
+</script>
+<script>
+/* ÁGAPE 360 · PORTAL: login do colaborador, perfis e funções liberadas (demonstração).
+   Tela inicial em estilo "lançador de funções": o colaborador entra, escolhe o perfil e só vê as funções liberadas para ele. */
+(function(){
+'use strict';
+const SENHA='demo';
+const KP=(typeof KEY!=='undefined'?KEY:'agape')+'.portal';
+const PERFIS={colab:'Colaborador',gestor:'Gestor de Equipe',rh:'Analista de RH',admin:'Administrador do Sistema'};
+const DESC={colab:'Meu ponto, banco de horas, atestados e contracheques',gestor:'Acompanha a equipe, aprova atestados e ajustes, vê férias',rh:'Admissão, demissão, afastamentos, férias, folha e relatórios',admin:'Cercas, equipamentos, integrações, auditoria e cadastros'};
+const USUARIOS=[{mat:'1008',perfis:['colab']},{mat:'1001',perfis:['colab','gestor']},{mat:'1007',perfis:['colab','rh']},{mat:'1004',perfis:['colab','admin']}];
+
+/* ---------- ícones (traço) ---------- */
+const IC={
+ clock:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+ cal:'<rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',
+ hour:'<path d="M7 4h10v3.5L13 12l4 4.5V20H7v-3.5L11 12 7 7.5z"/>',
+ doc:'<path d="M7 3.5h7l4 4v13H7z"/><path d="M14 3.5v4h4M9.5 12h5.5M9.5 15.5h5.5"/>',
+ edit:'<path d="M4 20l1-4L16.5 4.5l3 3L8 19z"/><path d="M14.5 6.5l3 3"/>',
+ money:'<rect x="3.5" y="6.5" width="17" height="11" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6.5 9.5v.01M17.5 14.5v.01"/>',
+ receipt:'<path d="M6 3.5h12v17l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5z"/><path d="M9 8.5h6M9 12h6"/>',
+ bell:'<path d="M6 16.5V11a6 6 0 0112 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 004 0"/>',
+ grid:'<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+ users:'<circle cx="9" cy="9" r="3"/><path d="M3.5 19c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/><circle cx="17" cy="8" r="2.3"/><path d="M16 13.5c2.5 0 4.5 1.7 4.5 4.5"/>',
+ building:'<rect x="5" y="4" width="14" height="16.5" rx="1.5"/><path d="M9 8h.01M12 8h.01M15 8h.01M9 12h.01M12 12h.01M15 12h.01M10.5 20.5v-4h3v4"/>',
+ list:'<path d="M9 7h10M9 12h10M9 17h10"/><path d="M5 7h.01M5 12h.01M5 17h.01"/>',
+ sun:'<circle cx="12" cy="12" r="3.8"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/>',
+ userplus:'<circle cx="10" cy="8.5" r="3.5"/><path d="M3.5 20c0-3.5 3-6 6.5-6M18 12v6M15 15h6"/>',
+ door:'<path d="M6 20.5V4.5h8v16M14 6l4 1.5v11L14 20M11.5 12.5h.01"/>',
+ heart:'<path d="M12 20s-7.5-4.5-7.5-10a4.2 4.2 0 017.5-2.5A4.2 4.2 0 0119.5 10c0 5.5-7.5 10-7.5 10z"/><path d="M12 10v4M10 12h4"/>',
+ chart:'<path d="M4 20.5h16M7 20V12M12 20V6M17 20v-5.5"/>',
+ pin:'<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0113 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
+ device:'<rect x="6" y="3.5" width="12" height="17" rx="2"/><circle cx="12" cy="10" r="2.8"/><path d="M9.5 16.5h5"/>',
+ search:'<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/>',
+ plug:'<path d="M9 3.5v5M15 3.5v5M6.5 8.5h11v3a5.5 5.5 0 01-11 0zM12 17v3.5"/>',
+ user:'<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c0-4 3.4-6.5 7.5-6.5s7.5 2.5 7.5 6.5"/>',
+ key:'<circle cx="8" cy="12" r="3.5"/><path d="M11.5 12H20M17 12v3.5M20 12v2.5"/>',
+ life:'<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.2"/><path d="M6 6l3.8 3.8M14.2 14.2L18 18M18 6l-3.8 3.8M9.8 14.2L6 18"/>',
+ spark:'<path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/><path d="M19 3v3M17.5 4.5h3"/>',
+ refresh:'<path d="M19.5 12a7.5 7.5 0 11-2.2-5.3M19.5 4.5v4h-4"/>',
+ shield:'<path d="M12 3.5l7 2.5v5.5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2.2 2.2L15.5 10"/>',
+ info:'<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8v.01"/>',
+ swap:'<path d="M4 8h13l-3-3M20 16H7l3 3"/><circle cx="6" cy="16" r="0"/>',
+ calc:'<rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M8.5 7.5h7M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16h.01M12 16h.01M15.5 16h.01"/>',
+ lupa:'<circle cx="10.5" cy="10.5" r="5.5"/><path d="M15 15l4.5 4.5"/>'
+};
+const svg=(k,w)=>`<svg viewBox="0 0 24 24" width="${w||44}" height="${w||44}" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]||''}</svg>`;
+
+/* ---------- funções e quem pode usar (perfis) ---------- */
+// [id, nome, ícone, perfis, visão, tela]
+const FUNC=[
+ ['reg','Registrar Ponto','clock',['colab'],'col','inicio'],
+ ['esp','Espelho de Ponto','cal',['colab'],'col','espelho'],
+ ['bco','Banco de Horas','hour',['colab'],'col','banco'],
+ ['atc','Atestados e Licenças','doc',['colab'],'col','atestados'],
+ ['cor','Corrigir Ponto','edit',['colab'],'col','correcao'],
+ ['hol','Contracheques','money',['colab'],'col','holerites'],
+ ['cmp','Comprovantes de Marcação','receipt',['colab'],'col','marcacoes'],
+ ['ntf','Notificações','bell',['colab'],'col','notifs'],
+ ['dash','Dashboard do RH','grid',['gestor','rh'],'rh','dashboard'],
+ ['cols','Cadastro de Colaboradores','users',['rh','admin'],'rh','colabs'],
+ ['emp','Empresas e Filiais','building',['admin'],'rh','empresas'],
+ ['esc','Escalas de Trabalho','cal',['gestor','rh'],'rh','escalas'],
+ ['bcr','Banco de Horas da Equipe','hour',['gestor','rh'],'rh','banco'],
+ ['atr','Aprovação de Atestados','doc',['gestor','rh'],'rh','atestados'],
+ ['ajr','Aprovação de Ajustes de Ponto','edit',['gestor','rh'],'rh','ajustes'],
+ ['mar','Marcações e Relógios','list',['gestor','rh'],'rh','marcacoes'],
+ ['fer','Férias e Alertas','sun',['gestor','rh'],'rh','ferias'],
+ ['mov','Movimentações de Pessoal','swap',['gestor','rh'],'rh','mov'],
+ ['fol','Fechamento de Folha','calc',['rh'],'rh','folha'],
+ ['adm','Admissão','userplus',['rh'],'rh','adm'],
+ ['dem','Demissão e Rescisão','door',['rh'],'rh','dem'],
+ ['afa','INSS e Afastamentos','heart',['rh'],'rh','afast'],
+ ['rel','Relatórios e Folha','chart',['rh'],'rh','relat'],
+ ['cer','Cercas Virtuais','pin',['admin'],'rh','cercas'],
+ ['eqp','Equipamentos de Ponto','device',['admin'],'rh','equip'],
+ ['aud','Auditoria','search',['admin'],'rh','audit'],
+ ['api','API e Integrações','plug',['admin'],'rh','api']
+].filter(f=>f[4]==='col'||(typeof RHM!=='undefined'&&RHM.some(r=>r[0]===f[5])));
+const UTIL=[['cad','Meu cadastro','user',null],['sen','Alterar senha','key',null],['sup','Modo de suporte','life',null],['cop','Ágape Copilot','spark',null],['ter','Termos e privacidade','shield',null],['rst','Reiniciar demonstração','refresh',['admin']]];
+
+/* ---------- estado ---------- */
+let P={mat:null,perfil:null,tela:'login',tab:'f',pg:0,q:'',dd:null,sup:false};
+try{const j=JSON.parse(localStorage.getItem(KP)||'null');if(j&&USUARIOS.find(u=>u.mat===j.mat)&&PERFIS[j.perfil]){P.mat=j.mat;P.perfil=j.perfil;P.tela='home'}}catch(e){}
+const salvar=()=>{try{if(P.mat)localStorage.setItem(KP,JSON.stringify({mat:P.mat,perfil:P.perfil}));else localStorage.removeItem(KP)}catch(e){}};
+const usr=()=>USUARIOS.find(u=>u.mat===P.mat);
+const cb=()=>S.colabs.find(c=>c.mat===P.mat);
+const ini=nome=>nome.split(' ').filter(x=>x.length>2).slice(0,2).map(x=>x[0]).join('').toUpperCase();
+const nrm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+const func=()=>FUNC.filter(f=>f[3].includes(P.perfil));
+function pode(v,t){
+  if(!P.mat)return true;
+  if(v==='col')return P.perfil==='colab';
+  if(t==='$sal'||t==='$mov')return P.perfil==='rh';
+  return FUNC.some(f=>f[4]==='rh'&&f[5]===t&&f[3].includes(P.perfil));
+}
+const util=()=>UTIL.filter(u=>!u[3]||u[3].includes(P.perfil));
+const empresa=()=>{const c=cb();const e=c&&S.empresas.find(x=>x.id===c.emp);return e?e.nome:'Empresa Demo Ltda'};
+
+/* ---------- alertas (sino) ---------- */
+function alertas(){
+  const L=[];
+  if(P.perfil==='colab'){const c=cb();(S.notifs||[]).filter(n=>n.colab===0||(c&&n.colab===c.id)).slice(0,5).forEach(n=>L.push({t:n.txt,v:'col',a:'notifs'}))}
+  if(pode('rh','atestados')){const k=S.atestados.filter(a=>a.status==='Pendente').length;if(k)L.push({t:k+' atestado(s) aguardando aprovação',v:'rh',a:'atestados'})}
+  if(pode('rh','ajustes')){const k=S.ajustes.filter(a=>a.status==='Pendente').length;if(k)L.push({t:k+' ajuste(s) de ponto aguardando aprovação',v:'rh',a:'ajustes'})}
+  if(pode('rh','ferias')&&window.__ferias){const A=window.__ferias.alertas();if(A.length)L.push({t:A.length+' alerta(s) de férias ('+A.filter(a=>a.n==='crit').length+' crítico)',v:'rh',a:'ferias'})}
+  if(pode('rh','equip')){const k=S.equip.filter(e=>!e.online).length;if(k)L.push({t:k+' equipamento(s) de ponto offline',v:'rh',a:'equip'})}
+  return L;
+}
+
+/* ---------- elementos ---------- */
+const css=`
+body.pt-login .top,body.pt-home .top,body.pt-app .top{display:none}
+body.pt-app #trocaUser{display:none}
+body.pt-login #app,body.pt-home #app,body.pt-login .foot,body.pt-home .foot{display:none}
+body.pt-login .demo,body.pt-home .demo{display:none}
+body.pt-login #ag-btn,body.pt-login #ag-pnl{display:none!important}
+#ag-btn,#ag-pnl{z-index:40!important}
+#pt{position:fixed;inset:0;z-index:20;display:none;flex-direction:column;color:#fff;font-family:'Segoe UI',Arial,sans-serif;overflow:auto;background:radial-gradient(1100px 650px at 12% 0%,#16479a 0,#0b2a63 42%,#06153a 100%)}
+body.pt-login #pt,body.pt-home #pt{display:flex}
+.pt-hd{display:flex;align-items:center;gap:14px;padding:14px 22px}
+.pt-logo{font-size:27px;font-weight:300;letter-spacing:.2px}.pt-logo b{font-weight:600}.pt-logo i{color:var(--ouro);font-style:normal;margin-right:6px}
+.pt-sp{flex:1}
+.pt-ib{background:transparent;border:0;color:#dbe7ff;padding:6px;border-radius:8px;position:relative;display:flex;align-items:center;gap:6px}
+.pt-ib:hover{background:#ffffff1a}
+.pt-badge{position:absolute;right:0;top:0;background:#e5484d;color:#fff;font-size:10px;font-weight:700;min-width:16px;height:16px;border-radius:8px;display:flex;align-items:center;justify-content:center}
+.pt-user{display:flex;align-items:center;gap:10px;background:transparent;border:0;color:#fff;font-weight:600;font-size:13.5px;letter-spacing:.2px;padding:5px 8px;border-radius:24px}
+.pt-user:hover{background:#ffffff1a}
+.pt-av{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#d4af37,#f0d77a);color:#1b2b55;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px}
+.pt-wrap{position:relative}
+.pt-dd{position:absolute;right:0;top:calc(100% + 8px);min-width:300px;max-width:92vw;background:#3b5f95;border-radius:6px;box-shadow:0 12px 36px #0007;padding:10px 0;z-index:50;color:#eaf1ff;font-size:13.5px;text-align:left}
+.pt-dd .l{padding:7px 18px;color:#c3d4f2;display:flex;gap:6px;align-items:center;justify-content:space-between}
+.pt-dd .l b{color:#fff;font-weight:700}
+.pt-dd .l.cl{cursor:pointer}.pt-dd .l.cl:hover{background:#ffffff14}
+.pt-dd hr{border:0;border-top:1px dashed #ffffff44;margin:6px 14px}
+.pt-dd button{display:block;width:100%;text-align:left;background:transparent;border:0;color:#fff;padding:8px 18px;font-size:13.5px}
+.pt-dd button:hover{background:#ffffff1a}
+.pt-dd .sub{background:#2e4d80;padding:4px 0}
+.pt-dd .sub button{padding:7px 28px;color:#dbe7ff}
+.pt-dd .sub button.at{color:#fff;font-weight:700}.pt-dd .sub button.at:before{content:'● ';color:var(--ouro)}
+.pt-dd .it{padding:8px 16px;border-bottom:1px solid #ffffff22}
+.pt-main{flex:1;display:flex;flex-direction:column;align-items:center;padding:34px 16px 20px}
+.pt-busca{width:min(680px,92vw);position:relative}
+.pt-busca input{width:100%;background:transparent;border:0;border-bottom:1.5px solid #ffffffcc;border-radius:0;color:#fff;font-size:19px;padding:10px 6px 10px 34px;outline:0;margin:0}
+.pt-busca input::placeholder{color:#a9bde6}
+.pt-busca svg{position:absolute;left:4px;top:12px;color:#fff}
+.pt-perfil{width:min(680px,92vw);color:#a9bde6;font-size:12.5px;margin-top:8px}
+.pt-tabs{display:flex;gap:56px;width:min(680px,92vw);margin:38px 0 40px 8px}
+.pt-tabs button{background:transparent;border:0;color:#8ea8d9;font-size:13px;font-weight:700;padding:6px 0;border-bottom:3px solid transparent;letter-spacing:.2px}
+.pt-tabs button.on{color:#fff;border-bottom-color:#fff}
+.pt-gridw{position:relative;width:min(760px,94vw);min-height:330px}
+.pt-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:30px 18px}
+.pt-tile{display:flex;align-items:center;gap:14px;background:transparent;border:0;color:#fff;text-align:left;padding:10px 8px;border-radius:10px;transition:.15s}
+.pt-tile:hover{background:#ffffff17;transform:translateY(-1px)}
+.pt-tile span.i{flex:none;width:52px;height:52px;display:flex;align-items:center;justify-content:center;color:#c9d9f7}
+.pt-tile:hover span.i{color:#fff}
+.pt-tile b{font-weight:600;font-size:13px;line-height:1.25;max-width:150px}
+.pt-nav{position:absolute;top:44%;background:transparent;border:0;color:#9db6e6;font-size:34px;padding:0 10px}
+.pt-nav:hover{color:#fff}.pt-nav.r{right:-44px}.pt-nav.l{left:-44px}
+.pt-dots{display:flex;gap:7px;justify-content:center;margin:34px 0 8px}
+.pt-dots i{width:8px;height:8px;border-radius:50%;background:#ffffff40;cursor:pointer}.pt-dots i.on{background:#fff}
+.pt-vazio{color:#c3d4f2;text-align:center;padding:40px 10px}
+.pt-vazio button{margin-top:10px;background:#ffffff1f;border:1px solid #ffffff55;color:#fff;border-radius:18px;padding:8px 16px}
+.pt-ft{display:flex;gap:12px;align-items:center;padding:10px 22px;font-size:11.5px;color:#c3d4f2;flex-wrap:wrap}
+.pt-ft a{color:#fff;cursor:pointer;text-decoration:none}
+.pt-ft .c{flex:1;text-align:center}
+.pt-utc{border:1px solid #ffffff88;border-radius:14px;padding:2px 10px;color:#fff}
+/* login */
+.pt-lg{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px 16px;gap:22px}
+.pt-card{width:min(400px,94vw);background:#ffffff14;border:1px solid #ffffff30;border-radius:18px;padding:26px 26px 22px;backdrop-filter:blur(8px)}
+.pt-card h1{margin:0 0 4px;font-size:34px;font-weight:300}.pt-card h1 b{font-weight:600}.pt-card h1 i{color:var(--ouro);font-style:normal;margin-right:6px}
+.pt-card p{margin:0 0 16px;color:#b6c8ec;font-size:13.5px}
+.pt-card label{color:#b6c8ec;font-size:12px}
+.pt-card input{background:#ffffff1c;border:1px solid #ffffff40;color:#fff;border-radius:10px;margin:4px 0 12px;padding:11px;font-size:15px}
+.pt-card input:focus{outline:2px solid #d4af37;border-color:transparent}
+.pt-go{width:100%;background:linear-gradient(135deg,#e3bf4b,#c9a227);color:#1b2b55;border:0;border-radius:10px;padding:12px;font-weight:800;font-size:15px}
+.pt-err{color:#ffb4b4;font-size:13px;min-height:18px;margin:-4px 0 8px}
+.pt-contas{width:min(720px,94vw)}
+.pt-contas h2{font-size:13px;font-weight:600;color:#b6c8ec;margin:0 0 10px;text-align:center}
+.pt-cg{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.pt-ct{background:#ffffff12;border:1px solid #ffffff2e;border-radius:12px;padding:10px 12px;color:#fff;text-align:left}
+.pt-ct:hover{background:#ffffff22}
+.pt-ct b{display:block;font-size:13px}.pt-ct small{color:#b6c8ec;font-size:11.5px;display:block;margin:2px 0 6px}
+.pt-pf{display:inline-block;font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:10px;background:#d4af3733;color:#f6df8e;margin:0 4px 3px 0}
+/* app */
+#pt-bar{display:none;position:sticky;top:0;z-index:12;align-items:center;gap:12px;color:#fff;padding:8px 16px;background:linear-gradient(90deg,#0b2a63,#12408c);box-shadow:0 2px 10px #0004;font-family:'Segoe UI',Arial,sans-serif}
+body.pt-app #pt-bar{display:flex}
+#pt-bar .pt-logo{font-size:19px}
+#pt-bar .vt{background:#ffffff1f;border:1px solid #ffffff44;color:#fff;border-radius:18px;padding:5px 14px;font-weight:600;font-size:13px}
+#pt-bar .vt:hover{background:#ffffff33}
+#pt-bar .tt{font-size:14px;color:#dbe7ff;border-left:1px solid #ffffff44;padding-left:12px}
+#pt-bar .pt-dd{right:0}
+#pt-m{position:fixed;inset:0;z-index:60;background:#0009;display:none;align-items:center;justify-content:center;padding:14px}
+#pt-m.on{display:flex}
+#pt-m .box{background:#fff;color:var(--txt);border-radius:16px;max-width:520px;width:100%;max-height:90vh;overflow:auto;padding:18px 20px;font-family:'Segoe UI',Arial,sans-serif}
+#pt-m h3{margin:0 0 10px;color:var(--azul)}
+#pt-m table td{padding:5px 6px}
+#pt-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#12264f;color:#fff;border-radius:22px;padding:10px 18px;font-size:13.5px;z-index:70;display:none;box-shadow:0 6px 24px #0006;max-width:92vw;font-family:'Segoe UI',Arial,sans-serif}
+@media(max-width:760px){.pt-grid{grid-template-columns:repeat(2,1fr)}.pt-tabs{gap:30px}.pt-nav.r{right:-6px}.pt-nav.l{left:-6px}.pt-ft .c{display:none}.pt-user span.n{display:none}}
+@media print{#pt,#pt-bar,#pt-m,#pt-toast{display:none!important}}
+`;
+const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
+const raiz=document.createElement('div');raiz.id='pt';document.body.appendChild(raiz);
+const bar=document.createElement('div');bar.id='pt-bar';const app=document.getElementById('app');app.parentNode.insertBefore(bar,app);
+const mod=document.createElement('div');mod.id='pt-m';document.body.appendChild(mod);
+const toastEl=document.createElement('div');toastEl.id='pt-toast';document.body.appendChild(toastEl);
+let tt=null;
+function toast(m){toastEl.textContent=m;toastEl.style.display='block';clearTimeout(tt);tt=setTimeout(()=>toastEl.style.display='none',3200)}
+
+/* ---------- menu do usuário (igual à referência: estabelecimento, perfil, setor, cadastro, senha, suporte, sair) ---------- */
+function menuUsuario(){
+  const c=cb(),u=usr();if(!c)return '';
+  const al=alertas();
+  return `<div class="pt-wrap"><button class="pt-ib" data-pt="dd" data-d="info" title="Sobre" aria-label="Sobre">${svg('info',22)}</button></div>
+  <div class="pt-wrap"><button class="pt-ib" data-pt="dd" data-d="bell" title="Alertas" aria-label="Alertas">${svg('bell',23)}${al.length?`<span class="pt-badge">${al.length}</span>`:''}</button>
+   ${P.dd==='bell'?`<div class="pt-dd" style="min-width:320px">${al.length?al.map((a,i)=>`<div class="it"><div>${esc(a.t)}</div><button data-pt="alerta" data-i="${i}" style="padding:4px 0;color:#f6df8e">Abrir ➜</button></div>`).join(''):'<div class="it">Nenhum alerta no momento.</div>'}</div>`:''}
+   ${P.dd==='info'?`<div class="pt-dd"><div class="it"><b>Ágape 360</b><br>Demonstração com dados fictícios.<br>Versão 1.0 · ${new Date().getFullYear()}</div><button data-pt="ter">Termos e privacidade</button></div>`:''}</div>
+  <div class="pt-wrap"><button class="pt-user" data-pt="dd" data-d="user"><span class="pt-av">${esc(ini(c.nome))}</span><span class="n">${esc(c.nome.toUpperCase())}</span> ▾</button>
+   ${P.dd&&P.dd.startsWith('user')?`<div class="pt-dd">
+     <div class="l">Estabelecimento: <b>${esc(empresa().toUpperCase())}</b></div>
+     <div class="l cl" data-pt="dd" data-d="user-perfil">Perfil: <b>${esc(PERFIS[P.perfil].toUpperCase())}</b> <span>${P.dd==='user-perfil'?'▾':'▸'}</span></div>
+     ${P.dd==='user-perfil'?`<div class="sub">${u.perfis.map(p=>`<button data-pt="perfil" data-p="${p}" class="${p===P.perfil?'at':''}">${esc(PERFIS[p])}</button>`).join('')}</div>`:''}
+     <div class="l">Setor: <b>${esc(c.setor.toUpperCase())}</b></div>
+     <hr><button data-pt="cad">Meu cadastro</button><button data-pt="sen">Alterar senha</button><button data-pt="sup">Modo de suporte${P.sup?' (ligado)':''}</button><button data-pt="sair">Sair</button></div>`:''}</div>`;
+}
+
+/* ---------- desenho ---------- */
+function gradeItens(){
+  const q=nrm(P.q);
+  const base=P.tab==='f'?func().map(f=>({id:f[0],n:f[1],i:f[2],k:'f'})):util().map(u=>({id:u[0],n:u[1],i:u[2],k:'u'}));
+  const todos=q?func().map(f=>({id:f[0],n:f[1],i:f[2],k:'f'})).concat(util().map(u=>({id:u[0],n:u[1],i:u[2],k:'u'}))):base;
+  return q?todos.filter(x=>nrm(x.n).includes(q)):todos;
+}
+const porPag=()=>innerWidth<760?8:12;
+function gradeHtml(){
+  const L=gradeItens(),pp=porPag(),np=Math.max(1,Math.ceil(L.length/pp));if(P.pg>=np)P.pg=np-1;
+  const v=L.slice(P.pg*pp,P.pg*pp+pp);
+  if(!L.length)return `<div class="pt-vazio">Nenhuma função liberada para o seu perfil com “${esc(P.q)}”.${window.__agente?`<br><button data-pt="perg">✦ Perguntar ao Ágape Copilot</button>`:''}</div>`;
+  return `<div class="pt-grid">${v.map(x=>`<button class="pt-tile" data-pt="${x.k==='f'?'abrir':'util'}" data-id="${x.id}"><span class="i">${svg(x.i,46)}</span><b>${esc(x.n)}</b></button>`).join('')}</div>
+  ${P.pg>0?'<button class="pt-nav l" data-pt="pg" data-n="-1" aria-label="Anterior">‹</button>':''}${P.pg<np-1?'<button class="pt-nav r" data-pt="pg" data-n="1" aria-label="Próxima">›</button>':''}
+  <div class="pt-dots">${Array.from({length:np},(_,i)=>`<i class="${i===P.pg?'on':''}" data-pt="dot" data-n="${i}"></i>`).join('')}</div>`;
+}
+function rodape(){
+  const d=new Date(),M=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+  return `<div class="pt-ft"><span>Ágape Systems Ltda. <a data-pt="ter">Aviso de Privacidade e Termos de Uso</a></span><span class="c">${esc(empresa().toUpperCase())} · ÁGAPE 360 v1.0 (demonstração)</span><span>${d.getDate()} ${M[d.getMonth()]} ${d.getFullYear()} ${p2(d.getHours())}:${p2(d.getMinutes())}</span><span class="pt-utc">UTC -04:00</span></div>`;
+}
+function desenhar(){
+  document.body.classList.toggle('pt-login',P.tela==='login');
+  document.body.classList.toggle('pt-home',P.tela==='home');
+  document.body.classList.toggle('pt-app',P.tela==='app');
+  if(P.tela==='login'){
+    raiz.innerHTML=`<div class="pt-hd"><div class="pt-logo"><i>◈</i><b>Ágape</b> 360</div><span class="pt-sp"></span></div>
+    <div class="pt-lg"><form class="pt-card" id="pt-f" autocomplete="off"><h1><i>◈</i><b>Ágape</b> 360</h1><p>Acesse com a sua matrícula. Você verá apenas as funções liberadas para o seu perfil.</p>
+      <label>Matrícula</label><input id="pt-mat" inputmode="numeric" placeholder="Ex.: 1007"><label>Senha</label><input id="pt-sen" type="password" placeholder="••••"><div class="pt-err" id="pt-err"></div><button class="pt-go">Entrar</button></form>
+     <div class="pt-contas"><h2>Contas de demonstração (clique para preencher)</h2><div class="pt-cg">${USUARIOS.map(u=>{const c=S.colabs.find(x=>x.mat===u.mat);return c?`<button type="button" class="pt-ct" data-pt="conta" data-m="${u.mat}"><b>${esc(c.nome)}</b><small>${esc(c.cargo)} · mat. ${u.mat}</small>${u.perfis.map(p=>`<span class="pt-pf">${esc(PERFIS[p])}</span>`).join('')}</button>`:''}).join('')}</div>
+      <p style="text-align:center;color:#8ea8d9;font-size:11.5px;margin-top:10px">Senha das contas de demonstração: <b>${SENHA}</b>. Dados fictícios.</p></div></div>${rodape()}`;
+    bar.innerHTML='';return;
+  }
+  if(P.tela==='home'){
+    const nf=func().length;
+    raiz.innerHTML=`<div class="pt-hd"><div class="pt-logo"><i>◈</i><b>Ágape</b> 360</div><span class="pt-sp"></span>${menuUsuario()}</div>
+    <div class="pt-main"><div class="pt-busca">${svg('lupa',22)}<input id="pt-q" value="${esc(P.q)}" placeholder="Buscar função… (Enter) ou pergunte ao Copilot" autocomplete="off"></div>
+     <div class="pt-perfil">Perfil ativo: <b style="color:#fff">${esc(PERFIS[P.perfil])}</b> · ${esc(DESC[P.perfil])} · ${nf} função(ões) liberada(s)</div>
+     <div class="pt-tabs"><button class="${P.tab==='f'?'on':''}" data-pt="tab" data-t="f">Funções</button><button class="${P.tab==='u'?'on':''}" data-pt="tab" data-t="u">Utilitários</button></div>
+     <div class="pt-gridw" id="pt-gw">${gradeHtml()}</div></div>${rodape()}`;
+    bar.innerHTML='';return;
+  }
+  /* app */
+  const f=FUNC.find(x=>x[4]===view&&x[5]===(view==='rh'?rhTela:tela))||(view==='col'?FUNC.find(x=>x[4]==='col'&&x[5]==='inicio'):null);
+  bar.innerHTML=`<div class="pt-logo"><i>◈</i><b>Ágape</b> 360</div><button class="vt" data-pt="home">‹ Início</button><span class="tt" id="pt-tt">${esc(f?f[1]:(PERFIS[P.perfil]))}</span><span class="pt-sp"></span>${menuUsuario()}`;
+}
+
+/* ---------- ações ---------- */
+function visaoDoPerfil(){
+  if(P.perfil==='colab'){view='col';tela='inicio'}
+  else{view='rh';const f=func()[0];rhTela=f?f[5]:'dashboard'}
+}
+function irHome(){P.tela='home';P.tab='f';P.pg=0;P.q='';P.dd=null;visaoDoPerfil();desenhar();if(window.__agente&&window.__agente.atualizar)window.__agente.atualizar()}
+function abrir(v,t){
+  if(!pode(v,t)){toast('Seu perfil ('+PERFIS[P.perfil]+') não tem acesso a essa função.');return}
+  view=v;if(v==='rh')rhTela=t;else tela=t;P.tela='app';P.dd=null;desenhar();render();window.scrollTo(0,0);
+}
+function entrar(mat,sen){
+  const u=USUARIOS.find(x=>x.mat===String(mat).trim()),c=u&&S.colabs.find(x=>x.mat===u.mat);
+  if(!u||!c||sen!==SENHA)return false;
+  P.mat=u.mat;P.perfil=u.perfis[u.perfis.length-1];S.me=c.id;save();salvar();irHome();return true;
+}
+function sair(){P={mat:null,perfil:null,tela:'login',tab:'f',pg:0,q:'',dd:null,sup:false};salvar();desenhar();if(window.__agente&&window.__agente.atualizar)window.__agente.atualizar();toast('Sessão encerrada.')}
+function janela(html){mod.innerHTML=`<div class="box">${html}<div style="text-align:right;margin-top:12px"><button class="btn" data-pt="fecha">Fechar</button></div></div>`;mod.classList.add('on')}
+function acaoUtil(id){
+  const c=cb();P.dd=null;
+  if(id==='cad'){const e=S.empresas.find(x=>x.id===c.emp)||{};janela(`<h3>Meu cadastro</h3><table><tr><td class="mut">Nome</td><td><b>${esc(c.nome)}</b></td></tr><tr><td class="mut">Matrícula</td><td>${esc(c.mat)}</td></tr><tr><td class="mut">Cargo</td><td>${esc(c.cargo)}</td></tr><tr><td class="mut">Setor</td><td>${esc(c.setor)}</td></tr><tr><td class="mut">Escala</td><td>${esc(c.escala)}</td></tr><tr><td class="mut">Estabelecimento</td><td>${esc(e.nome||'')}</td></tr><tr><td class="mut">Admissão</td><td>${c.adm?dtBR(c.adm):'—'}</td></tr><tr><td class="mut">CPF</td><td>${esc(c.cpf||'—')} <span class="mut">(mascarado)</span></td></tr><tr><td class="mut">Perfis liberados</td><td>${usr().perfis.map(p=>`<span class="tag t-az">${esc(PERFIS[p])}</span>`).join(' ')}</td></tr></table><div class="mut">Os dados completos ficam no cadastro do RH. O chat nunca mostra CPF nem dados bancários.</div>`)}
+  else if(id==='sen'){janela(`<h3>Alterar senha</h3><label>Senha atual</label><input type="password" id="pt-s0"><label>Nova senha</label><input type="password" id="pt-s1"><label>Confirmar nova senha</label><input type="password" id="pt-s2"><div class="mut">Na demonstração a senha não é alterada. Na versão real, a troca exige a senha atual, tamanho mínimo e registro na Auditoria.</div><button class="btn" data-pt="senOk" style="margin-top:8px">Salvar</button>`)}
+  else if(id==='sup'){P.sup=!P.sup;if(P.sup){const pm=['col','rh'].map(v=>FUNC.filter(f=>f[4]===v&&f[3].includes(P.perfil)).map(f=>f[5]).join(', ')).filter(Boolean).join(' | ');janela(`<h3>Modo de suporte (ligado)</h3><table><tr><td class="mut">Usuário</td><td>${esc(c.nome)} (mat. ${c.mat})</td></tr><tr><td class="mut">Perfil ativo</td><td>${esc(PERFIS[P.perfil])}</td></tr><tr><td class="mut">Telas liberadas</td><td style="word-break:break-word">${esc(pm)}</td></tr><tr><td class="mut">Versão</td><td>Ágape 360 · demonstração</td></tr><tr><td class="mut">Armazenamento</td><td>Somente neste navegador</td></tr><tr><td class="mut">Horário</td><td>${new Date().toLocaleString('pt-BR')}</td></tr></table><div class="mut">Use este quadro ao abrir um chamado de suporte.</div>`)}else toast('Modo de suporte desligado.');desenhar()}
+  else if(id==='cop'){if(window.__agente){window.__agente.abrir()}else toast('O Copilot não está disponível nesta demo.')}
+  else if(id==='ter'){janela(`<h3>Termos e privacidade</h3><p>Esta é uma <b>demonstração</b> da Ágape Systems com dados fictícios. Nada é enviado para fora do seu navegador.</p><p>Na versão real, o tratamento de dados pessoais e dados sensíveis (como saúde) segue a LGPD, com perfis de acesso, registro de consultas na Auditoria e base legal definida pelo controlador. Termos finais sujeitos à revisão jurídica.</p>`)}
+  else if(id==='rst'){if(confirm('Voltar todos os dados para o exemplo inicial?')){const m=P.mat;S=seed();const cc=S.colabs.find(x=>x.mat===m);S.me=cc?cc.id:S.colabs[0].id;save();try{localStorage.removeItem(KEY+'.agente')}catch(e){}toast('Demonstração reiniciada.');irHome()}}
+  desenhar_();
+}
+function desenhar_(){if(P.tela!=='login')desenhar()}
+
+document.addEventListener('click',ev=>{
+  const t=ev.target.closest('[data-pt]');
+  if(!t){if(P.dd&&!ev.target.closest('.pt-wrap')){P.dd=null;desenhar_()}return}
+  const a=t.dataset.pt;
+  if(a==='dd'){const d=t.dataset.d;P.dd=P.dd===d?(d==='user-perfil'?'user':null):d;desenhar_();return}
+  if(a==='conta'){const u=USUARIOS.find(x=>x.mat===t.dataset.m);document.getElementById('pt-mat').value=u.mat;document.getElementById('pt-sen').value=SENHA;document.getElementById('pt-err').textContent='';return}
+  if(a==='tab'){P.tab=t.dataset.t;P.pg=0;P.q='';desenhar();return}
+  if(a==='pg'){P.pg+=+t.dataset.n;document.getElementById('pt-gw').innerHTML=gradeHtml();return}
+  if(a==='dot'){P.pg=+t.dataset.n;document.getElementById('pt-gw').innerHTML=gradeHtml();return}
+  if(a==='abrir'){const f=FUNC.find(x=>x[0]===t.dataset.id);if(f)abrir(f[4],f[5]);return}
+  if(a==='util'){acaoUtil(t.dataset.id);return}
+  if(a==='home'){irHome();return}
+  if(a==='perfil'){P.perfil=t.dataset.p;salvar();irHome();toast('Perfil ativo: '+PERFIS[P.perfil]);return}
+  if(a==='cad'||a==='sen'||a==='sup'||a==='ter'){acaoUtil(a);return}
+  if(a==='sair'){sair();return}
+  if(a==='fecha'){mod.classList.remove('on');return}
+  if(a==='senOk'){mod.classList.remove('on');toast('Demonstração: a senha não foi alterada.');return}
+  if(a==='alerta'){const A=alertas()[+t.dataset.i];P.dd=null;if(A)abrir(A.v,A.a);return}
+  if(a==='perg'){const q=P.q;P.q='';desenhar();if(window.__agente)window.__agente.abrir(q);return}
+});
+document.addEventListener('submit',ev=>{
+  if(ev.target.id!=='pt-f')return;ev.preventDefault();
+  const ok=entrar(document.getElementById('pt-mat').value,document.getElementById('pt-sen').value);
+  if(!ok){const e=document.getElementById('pt-err');if(e)e.textContent='Matrícula ou senha inválida. Use uma das contas de demonstração.'}
+});
+document.addEventListener('input',ev=>{
+  if(ev.target.id==='pt-q'){P.q=ev.target.value;P.pg=0;P.tab=P.q?P.tab:P.tab;document.getElementById('pt-gw').innerHTML=gradeHtml()}
+});
+document.addEventListener('keydown',ev=>{
+  if(ev.key==='Escape'){mod.classList.remove('on');if(P.dd){P.dd=null;desenhar_()}}
+  if(ev.key==='Enter'&&ev.target.id==='pt-q'){
+    ev.preventDefault();const L=gradeItens();
+    if(L.length===1){const x=L[0];if(x.k==='f'){const f=FUNC.find(y=>y[0]===x.id);abrir(f[4],f[5])}else acaoUtil(x.id)}
+    else if(!L.length&&window.__agente){const q=P.q;P.q='';desenhar();window.__agente.abrir(q)}
+  }
+});
+addEventListener('resize',()=>{if(P.tela==='home'){const g=document.getElementById('pt-gw');if(g)g.innerHTML=gradeHtml()}});
+
+/* ---------- guarda: cada perfil só entra nas telas liberadas ---------- */
+const _renderPt=render;
+render=function(){
+  if(P.mat&&P.tela==='app'){
+    const v=view,t=view==='rh'?rhTela:tela;
+    if(!pode(v,t)){toast('Seu perfil ('+PERFIS[P.perfil]+') não tem acesso a essa tela.');visaoDoPerfil()}
+  }
+  _renderPt.apply(this,arguments);
+  if(P.mat&&P.tela==='app'){
+    document.querySelectorAll('#app .side button[data-act="rh"]').forEach(b=>{if(!pode('rh',b.dataset.t))b.remove()});
+    if(view==='rh'&&rhTela==='atestados'&&P.perfil!=='rh'){ // saúde: só o RH vê o motivo do atestado (LGPD, art. 11)
+      document.querySelectorAll('#app .main .card').forEach(c=>{c.innerHTML=c.innerHTML.replace(/<\/b> · [^<]*<span class="tag/,'</b> · <span class="mut">(motivo restrito ao RH)</span> <span class="tag')})}
+    const tit=document.getElementById('pt-tt');const f=FUNC.find(x=>x[4]===view&&x[5]===(view==='rh'?rhTela:tela));if(tit&&f)tit.textContent=f[1];
+    else if(tit&&view==='col')tit.textContent='Meu ponto';
+    const m=document.getElementById('pt-bar');if(m&&!m.querySelector('.pt-user'))desenhar();
+  }
+};
+window.__perm={pode,perfil:()=>PERFIS[P.perfil]||'',logado:()=>!!P.mat,telas:()=>FUNC.filter(f=>f[3].includes(P.perfil)).map(f=>({v:f[4],t:f[5],n:f[1]}))};
+window.__portal={abrir,mostrarApp:()=>{if(P.tela!=='app'){P.tela='app';P.dd=null;desenhar()}},tela:()=>P.tela};
+
+/* ---------- início ---------- */
+if(P.mat&&P.tela==='home'){const c=cb();if(c)S.me=c.id;visaoDoPerfil()}
+desenhar();
+setInterval(()=>{if(P.tela==='home'||P.tela==='login'){const f=raiz.querySelector('.pt-ft span:nth-child(3)');if(f){const d=new Date(),M=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];f.textContent=d.getDate()+' '+M[d.getMonth()]+' '+d.getFullYear()+' '+p2(d.getHours())+':'+p2(d.getMinutes())}}},30000);
 })();
 
 </script>
@@ -838,6 +1472,12 @@ const guardar=()=>{try{M.msgs=M.msgs.slice(-40);localStorage.setItem(CK,JSON.str
 const n=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9\/\s]/g,' ').replace(/\s+/g,' ').trim();
 const tem=(q,re)=>re.test(q);
 const souRH=()=>view==='rh';
+const pode=(v,t)=>!window.__perm||window.__perm.pode(v,t);
+const perfilNome=()=>window.__perm?window.__perm.perfil():'';
+function negado(trace,nomeTela){
+  trace.push({f:'verificar_permissao',a:perfilNome()+' → '+nomeTela,r:'negado'});
+  return R('Seu perfil (<b>'+esc(perfilNome())+'</b>) não tem acesso a <b>'+esc(nomeTela)+'</b>. Se precisar, peça a liberação ao administrador do sistema.',trace,[]);
+}
 const todos=()=>S.colabs.concat(S.desligados||[]);
 const eu=()=>todos().find(c=>c.id===S.me);
 const porId=id=>todos().find(c=>c.id===id);
@@ -874,18 +1514,20 @@ const TELAS=[
  {v:'rh',t:'marcacoes',r:'Marcações',k:['marcacoes','marcacao','batidas','todas as batidas','registros de ponto','afd','origem da batida','comprovante','nsr'],d:'Todas as batidas, do relógio e do celular.'},
  {v:'rh',t:'cercas',r:'Cercas virtuais',k:['cerca','cercas','cerca virtual','cercas virtuais','gps','localizacao','raio','geofence','fora da cerca','mapa'],d:'Locais permitidos para bater o ponto no celular.'},
  {v:'rh',t:'equip',r:'Equipamentos',k:['equipamento','equipamentos','relogio de ponto','relogios','control id','idface','biometria','catraca'],d:'Relógios de ponto conectados.'},
- {v:'rh',t:'relat',r:'Relatórios e folha',k:['relatorio','relatorios','folha','exportar','exportacao','csv','fechamento','fechar o mes','excel'],d:'Relatórios e exportação para a folha de pagamento.'},
+ {v:'rh',t:'relat',r:'Relatórios e folha',k:['relatorio','relatorios','exportar','exportacao','csv','excel','espelho de ponto'],d:'Relatórios e exportação para a folha de pagamento.'},
  {v:'rh',t:'audit',r:'Auditoria',k:['auditoria','historico de acoes','log','logs','quem alterou','quem mexeu','rastro'],d:'Quem fez o quê e quando (inclusive as consultas do assistente).'},
  {v:'rh',rh:1,t:'adm',r:'Admissão',k:['admissao','admitir','contratar','contratacao','novo funcionario','novo colaborador','documentos admissionais','exame admissional','contrato de experiencia','aso admissional'],d:'Documentos, exame admissional, contrato e eSocial da contratação.'},
  {v:'rh',rh:1,t:'dem',r:'Demissão',k:['demissao','demitir','rescisao','desligamento','desligar','trct','aviso previo','acerto','multa do fgts'],d:'Estimativa de rescisão, checklist e termo.'},
  {v:'rh',rh:1,t:'afast',r:'INSS e afastamentos',k:['inss','afastamento','afastamentos','afastado','cat','auxilio doenca','maternidade','licenca maternidade','pericia','acidente de trabalho','licenca medica','retorno ao trabalho'],d:'15 dias pagos pela empresa, INSS a partir do 16º dia, CAT e exame de retorno.'},
  {v:'rh',rh:1,t:'ferias',r:'Férias',k:['ferias','ferias proximas','vencimento de ferias','ferias vencidas','programar ferias','aviso de ferias','quem esta de ferias','periodo concessivo','abono pecuniario','alerta de ferias','alertas de ferias','ferias a vencer'],d:'Férias em andamento, próximas e a vencer, com alertas (aviso de 30 dias, pagamento e período concessivo).'},
+ {v:'rh',rh:1,t:'mov',r:'Movimentações de Pessoal',k:['movimentacao','movimentacoes','promocao','promocoes','promover','mudanca de setor','trocar de setor','transferencia','transferir','mudanca de escala','mudanca de cargo','reajuste','aumento salarial','historico funcional','historico do colaborador'],d:'Promoção, mudança de setor, escala, empresa e reajuste, com aprovação, vigência e histórico funcional.'},
+ {v:'rh',rh:1,t:'folha',r:'Fechamento de Folha',k:['fechamento de folha','fechar a folha','fechamento','folha','folha de pagamento','competencia','custo da folha','conferencia da folha','publicar contracheques'],d:'Conferência, cálculo, fechamento e travamento da competência, com exportação e eSocial.'},
  {v:'rh',rh:1,t:'api',r:'API e integrações',k:['api','integracao','integracoes','esocial','webhook','token','rest','endpoint'],d:'Rotas da API, exemplo de resposta e fila do eSocial.'}
 ];
 const REGEX_K={};
 function casa(q,k){const re=REGEX_K[k]||(REGEX_K[k]=new RegExp('(^| )'+k+'(s|es)?( |$)'));return re.test(q)}
-function buscarTela(q){
-  return TELAS.filter(t=>!t.rh||TEM_RH).map(t=>{let s=0;for(const k of t.k)if(casa(q,k))s+=k.indexOf(' ')>0?2.5:1.5;if((t.v==='rh')===souRH())s+=.4;return{t,s}})
+function buscarTela(q,neg){
+  return TELAS.filter(t=>(!t.rh||TEM_RH)&&(neg?!pode(t.v,t.t):pode(t.v,t.t))).map(t=>{let s=0;for(const k of t.k)if(casa(q,k))s+=k.indexOf(' ')>0?2.5:1.5;if((t.v==='rh')===souRH())s+=.4;return{t,s}})
     .filter(x=>x.s>=1.5).sort((a,b)=>b.s-a.s).reduce((L,x)=>{if(!L.length)L.push(x);else if(L.length<2&&x.s>=L[0].s*0.6&&!(x.t.t===L[0].t.t))L.push(x);return L},[]).map(x=>x.t);
 }
 const acaoTela=t=>({rot:'Abrir: '+t.r+(((t.v==='rh')!==souRH())?(t.v==='rh'?' (no Painel do RH)':' (no App do colaborador)'):''),v:t.v,t:t.t});
@@ -898,6 +1540,7 @@ const REGRAS=[
  ['Salário com cuidado','No app, só o seu. No Painel do RH, eu mostro e deixo registrado na Auditoria.'],
  ['Tudo fica registrado','Toda consulta que envolve uma pessoa entra na tela Auditoria (quem, o quê e quando).'],
  ['Não invento','Se a informação não está nos dados, eu digo que não encontrei e indico a tela certa.'],
+ ['Respeito o seu perfil','Só abro e só executo o que o seu perfil de acesso permite. Se você pedir algo de outro perfil, eu aviso e indico como pedir a liberação.'],
  ['Só executo com a sua confirmação','Aprovar, recusar ou exportar só acontece depois do seu “Confirmar”, um item por vez, só no Painel do RH, e fica na Auditoria como ação do Copilot.']
 ];
 
@@ -994,6 +1637,7 @@ function respPendencias(trace){
   return R(`Pendências do RH:<br>• <b>${a.length}</b> atestado(s) para aprovar${a.length?': '+a.map(x=>esc(nm(x))).join(', '):''}<br>• <b>${j.length}</b> ajuste(s) de ponto${j.length?': '+j.map(x=>esc(nm(x))).join(', '):''}`,trace,[acaoTela(TELAS.find(t=>t.v==='rh'&&t.t==='atestados')),acaoTela(TELAS.find(t=>t.v==='rh'&&t.t==='ajustes'))]);
 }
 function respSalario(c,trace){
+  if(souRH()&&c.id!==S.me&&!pode('rh','$sal'))return negado(trace,'Salários (perfil Analista de RH)');
   ferrColaborador(trace,c);
   if(souRH()){try{log('Assistente','Consultou salário de '+c.nome)}catch(e){}}
   trace.push({f:'consultar_salario',a:primeiro(c),r:souRH()?'exibido e registrado na auditoria':'exibido (é o próprio)'});
@@ -1014,15 +1658,25 @@ function respRh(q,trace){
 function ajuda(){
   const ex=souRH()?['Quem está atrasado hoje?','Qual o banco de horas da Ana?','A Mariana trabalha amanhã?','Onde aprovo atestados?','Tem pendência para aprovar?'].concat(TEM_RH?['Onde faço uma admissão?','Quais afastamentos estão em andamento?','Onde está a rescisão?']:[])
     :['Onde envio um atestado?','Qual é o meu saldo de horas?','Quando é a minha próxima folga?','Esqueci de bater o ponto. O que faço?','Onde vejo o comprovante da batida?'];
-  const AF=(TEM_RH&&souRH()&&window.__ferias)?window.__ferias.alertas():[];
+  const AF=(TEM_RH&&souRH()&&window.__ferias&&pode('rh','ferias'))?window.__ferias.alertas():[];
   const aviso=AF.length?`<div class="ag-alerta">🔔 <b>Alerta de férias:</b> ${AF.length} item(ns) pedem atenção (${AF.filter(a=>a.n==='crit').length} crítico(s)). Diga <i>“mostre as férias próximas”</i> e eu abro a tela.</div>`:'';
   return R(souRH()
-    ?`Oi! Eu sou o <b>Ágape Copilot</b> do <b>${NOME}</b>. Você não precisa procurar menus: diga o que precisa e eu <b>abro a tela já com o filtro preenchido</b>, consulto os dados e, se você pedir, <b>executo a tarefa</b> (aprovar, recusar, exportar) depois do seu “Confirmar”. Sigo as regras de LGPD (botão ⚖) e lembro do que conversamos.<br><div class="mut" style="margin-top:6px">Experimente:</div>`+aviso
+    ?`Oi! Eu sou o <b>Ágape Copilot</b> do <b>${NOME}</b>${perfilNome()?` (perfil <b>${esc(perfilNome())}</b>)`:''}. Você não precisa procurar menus: diga o que precisa e eu <b>abro a tela já com o filtro preenchido</b>, consulto os dados e, se você pedir, <b>executo a tarefa</b> (aprovar, recusar, exportar) depois do seu “Confirmar”. Sigo as regras de LGPD (botão ⚖) e lembro do que conversamos.<br><div class="mut" style="margin-top:6px">Experimente:</div>`+aviso
     :`Oi! Eu sou o <b>Ágape Copilot</b> do <b>${NOME}</b>. Diga o que precisa e eu <b>abro a tela certa</b> ou consulto os seus dados (saldo, folga, ponto de hoje). Sigo as regras de LGPD (botão ⚖).<br><div class="mut" style="margin-top:6px">Experimente:</div>`,[],AF.length?[acaoTela(TELAS.find(t=>t.v==='rh'&&t.t==='ferias'))]:[]);
 }
 
 /* ---------- o "cérebro": decide o que fazer com a frase ---------- */
 function responder(texto){
+  const r=responder0(texto);
+  if(window.__perm&&window.__perm.logado()){
+    const nt=x=>{const t=TELAS.find(y=>y.v===x.v&&y.t===x.t);return t?t.r:x.t};
+    if(r.nav&&!pode(r.nav.v,r.nav.t))return negado([],nt(r.nav));
+    if(souRH()&&!pode('rh','escalas')&&r.tools.some(x=>x.f==='consultar_calendario'&&x.a!=='feriados'&&eu()&&x.a.indexOf(primeiro(eu()))!==0))return negado([],'Escalas de Trabalho');
+    r.acoes=(r.acoes||[]).filter(a=>pode(a.v,a.t));
+  }
+  return r;
+}
+function responder0(texto){
   const q=n(texto),trace=[];
   if(!q)return ajuda();
   if(/^(oi|ola|bom dia|boa tarde|boa noite|e ai|ajuda|ajudar|help|o que voce faz|o que voce sabe|menu)( |$)/.test(q)&&q.split(' ').length<=6)return ajuda();
@@ -1046,8 +1700,13 @@ function responder(texto){
   const verbo=/\b(onde|aonde|como (eu )?(acesso|faco|vejo|encontro|chego|abro|envio|mando|peco|registro)|abrir|abre|abra|ir para|vai para|me leve|leva|mostrar|mostra|tela de|menu|acessar|qual tela|encontro|fica|localizar|procuro|preciso de|esqueci|errei|o que (eu )?faco|quero (enviar|mandar|pedir|abrir|cadastrar|fazer|corrigir))\b/.test(q);
   const lembrar=()=>{if(c){M.ctx.colab=c.id}};
   /* ferramentas de dados (só quando não é pergunta "onde fica") */
-  if(!TEM_RH&&/\b(admiss\w*|demiss\w*|rescis\w*|inss|afastament\w*|esocial|cat|ferias)\b/.test(q)&&!/atestad/.test(q))
+  if(!TEM_RH&&/\b(admiss\w*|demiss\w*|rescis\w*|inss|afastament\w*|esocial|cat|ferias|fechamento|promoc\w*|promov\w*|movimenta\w*|transferenc\w*|reajuste)\b/.test(q)&&!/atestad/.test(q))
     return R('Esse assunto (admissão, demissão, INSS e afastamentos, eSocial) faz parte do <b>Ágape RH completo</b>. Esta demonstração mostra só o <b>ponto</b>: app do colaborador, cercas virtuais, comprovantes, banco de horas e atestados.',[{f:'buscar_tela',a:texto.slice(0,40),r:'módulo fora desta demo'}],[]);
+  window.__textoOriginal=texto;
+  if(!verbo&&TEM_RH&&/\b(feche|fechar|encerre|encerrar|reabra|reabrir)\b/.test(q)&&/folha/.test(q))return respFolhaAcao(q,trace);
+  if(!verbo&&TEM_RH&&/\b(publique|publicar)\b/.test(q)&&/(contracheque|holerite)/.test(q))return respFolhaAcao(q,trace);
+  if(!verbo&&TEM_RH&&/\b(aprove|aprovar|recuse|recusar|rejeite)\b/.test(q)&&/(movimenta|promoc|reajuste|transferenc)/.test(q))return respMovDecide(q,c,nomeEnc,trace,texto);
+  if(!verbo&&TEM_RH&&(/\b(promov\w*|promova)\b/.test(q)||(/\b(mude|mudar|transfira|transferir|passe|passar|mova|mover|troque|trocar|altere|alterar)\b/.test(q)&&/\b(setor|escala)\b/.test(q))||(/\b(reajust\w*|aument\w*)\b/.test(q)&&nomeEnc)))return respMov(q,c,nomeEnc,trace,texto);
   if(!verbo&&TEM_RH&&/\b(avise|avisar|notifique|notificar|alerte|alertar)\b/.test(q)&&/ferias/.test(q))
     return respAvisoFerias(q,c,nomeEnc,trace);
   if(!verbo&&/\b(aprove|aprovar|aprovo|recuse|recusar|rejeite|negue)\b/.test(q)&&/(atestad|ajuste|correcao|batida)/.test(q)&&!/\b(para|a|tem|quais|quantos|ha|existe|existem|posso) (aprovar|recusar)\b/.test(q))
@@ -1057,6 +1716,8 @@ function responder(texto){
   const dados=()=>{
     let r=null,tp=null;
     if(TEM_RH&&/ferias/.test(q)&&(souRH()||c)){lembrar();r=respFerias(q,c,(nomeEnc||!souRH())&&c,trace);tp=r&&souRH()?'ferias':null}
+    else if(TEM_RH&&souRH()&&/(folha|fechamento)/.test(q)&&!/atestad/.test(q)){r=respFolha(q,trace);tp=r?'folha':null}
+    else if(TEM_RH&&souRH()&&(/(movimenta|promoc|transferenc|reajuste)/.test(q)||(/historico/.test(q)&&nomeEnc))){lembrar();r=respMov(q,c,nomeEnc,trace,texto);tp=r?'mov':null}
     else if(/(pendenc|pendente|aprovar|para aprovar|a aprovar)/.test(q)){ if(!souRH())return R('Pendências de aprovação ficam com o RH. Veja os seus pedidos na tela <b>Atestados</b> e <b>Corrigir ponto</b>.',trace,[acaoTela(TELAS.find(t=>t.t==='atestados'&&t.v==='col'))]);r=respPendencias(trace);tp='atestados';}
     else if(/(salario|quanto (eu )?(ganho|recebo)|contracheque|holerite|liquido)/.test(q)){ if(!c)r=R('De qual colaborador? Diga o nome ou a matrícula (exemplo: <b>salário da Ana</b>).',trace,[]);else{lembrar();r=respSalario(c,trace)}}
     else if(/(atestad|licenca|afastad|afastamento)/.test(q)&&!(TEM_RH&&souRH()&&semPessoa&&/(inss|afastament|afastad)/.test(q))){lembrar();r=respAtestado(q,semPessoa&&souRH()?null:c,trace);tp='atestados';}
@@ -1082,6 +1743,7 @@ function responder(texto){
     return rr;
   }
   if(verbo){const r=dados();if(r)return r}
+  if(window.__perm&&window.__perm.logado()){const ng=buscarTela(q,true);if(ng.length)return negado(trace,ng[0].r)}
   if(c&&nomeEnc){lembrar();return R(`Encontrei <b>${esc(c.nome)}</b> (${esc(c.cargo)}, ${esc(c.setor)}). O que você quer saber: <b>ponto de hoje</b>, <b>banco de horas</b>, <b>escala/folga</b> ou <b>atestados</b>?`,(ferrColaborador(trace,c),trace),[]);}
   trace.push({f:'buscar_tela',a:texto.slice(0,40),r:'nada encontrado'});
   return R('Não encontrei isso na demonstração. Tente com outras palavras (exemplos: <i>atestado</i>, <i>banco de horas</i>, <i>escala</i>, <i>cerca virtual</i>'+(TEM_RH?', <i>admissão</i>, <i>INSS</i>':'')+'). Eu só respondo com o que existe nos dados desta demo (regra 6).',trace,[]);
@@ -1098,7 +1760,7 @@ function filtroDe(q,pessoa,tid){
     if(f){termos.push(f[0]);rot.push(f[1])}
     return termos.length?{termos,rot:rot.join(' · ')}:null;
   }
-  const ST=[['pendente','pendente'],['aprovad','aprovado'],['recusad','recusado'],['atrasad','atrasado'],['ausent','ausente'],['presente','presente'],['afastad','afastado'],['vencid','vencida'],['programad','programada'],['em gozo','em gozo'],['a vencer','a vencer'],['concluid','concluida']];
+  const ST=[['pendente','pendente'],['aprovad','aprovado'],['recusad','recusado'],['atrasad','atrasado'],['ausent','ausente'],['presente','presente'],['afastad','afastado'],['vencid','vencida'],['programad','programada'],['em gozo','em gozo'],['a vencer','a vencer'],['concluid','concluida'],['agendad','agendada'],['aplicad','aplicada'],['cancelad','cancelada']];
   for(const [k,t] of ST)if(q.includes(k)){termos.push(t);rot.push(t[0].toUpperCase()+t.slice(1))}
   if(['dashboard','colabs','banco'].includes(tid)){
     for(const sc of [...new Set(S.colabs.map(x=>x.setor))])if(casa(q,n(sc))){termos.push(n(sc));rot.push('Setor '+sc)}
@@ -1126,7 +1788,9 @@ render=function(){_renderCop.apply(this,arguments);try{aplicarFiltro()}catch(e){
 /* ---------- ações operacionais (sempre com confirmação) ---------- */
 function respAcao(q,c,nomeEnc,trace){
   if(!souRH())return R('Eu só executo ações (aprovar, recusar, exportar) no <b>Painel do RH</b>, com confirmação. No App do colaborador eu consulto e levo você até as telas.',trace,[{rot:'Ir para o Painel do RH',v:'rh',t:'dashboard'}]);
-  const aj=/ajuste|correcao|batida/.test(q),dec=/(recus|rejeit|neg)/.test(q)?'Recusado':'Aprovado';
+  const aj=/ajuste|correcao|batida/.test(q);
+  if(!pode('rh',aj?'ajustes':'atestados'))return negado(trace,aj?'Aprovação de Ajustes de Ponto':'Aprovação de Atestados');
+  const dec=/(recus|rejeit|neg)/.test(q)?'Recusado':'Aprovado';
   const L=(aj?S.ajustes:S.atestados).filter(x=>x.status==='Pendente'&&(!nomeEnc||x.colab===c.id));
   const nm=x=>(porId(x.colab)||{}).nome||'?';
   trace.push({f:aj?'buscar_ajustes_pendentes':'buscar_atestados_pendentes',a:nomeEnc?primeiro(c):'todos',r:L.length+' pendente(s)'});
@@ -1165,6 +1829,7 @@ function respFerias(q,c,nomeEnc,trace){
 }
 function respAvisoFerias(q,c,nomeEnc,trace){
   if(!souRH())return R('O aviso de férias é enviado pelo RH. Posso levar você até o Painel do RH.',trace,[{rot:'Ir para o Painel do RH',v:'rh',t:'ferias'}]);
+  if(!pode('rh','ferias'))return negado(trace,'Férias e Alertas');
   const nm=id=>(porId(id)||{}).nome||'?';
   const L=(S.ferias||[]).filter(f=>f.status!=='Cancelada'&&window.__ferias.sit(f)==='Programada'&&!f.aviso&&(!nomeEnc||f.colab===c.id)).sort((a,b)=>a.ini<b.ini?-1:1);
   trace.push({f:'buscar_ferias_sem_aviso',a:nomeEnc?primeiro(c):'todos',r:L.length+' pendente(s)'});
@@ -1176,8 +1841,109 @@ function respAvisoFerias(q,c,nomeEnc,trace){
   M.pend={k:'ferAviso',id:f.id,desc,quem};guardar();
   return R('Vou <b>'+esc(desc)+'</b>. O colaborador recebe a notificação no app e a ação fica na Auditoria.<br>Posso confirmar?',trace,[],true);
 }
+
+const titulo=t=>String(t).replace(/\S+/g,w=>/^(de|da|do|e|a|o|dos|das)$/i.test(w)?w.toLowerCase():w[0].toUpperCase()+w.slice(1).toLowerCase());
+const numBR=t=>{if(!t)return null;const v=parseFloat(String(t).trim().replace(/\./g,'').replace(',','.'));return isNaN(v)?null:v};
+const apos=(texto,re)=>{const m=texto.match(re);return m?m[1].trim().replace(/[.!?]+$/,''):null};
+function respFolha(q,trace){
+  const F=window.__folha;if(!F)return null;
+  const ym=F.ym(),E=F.estado(ym),B=F.conferencia(ym).filter(x=>x.n==='bloq');
+  trace.push({f:'consultar_folha',a:F.mes(ym),r:E.status+', '+B.length+' impedimento(s)'});
+  let t=`Folha de <b>${F.mes(ym)}</b>: ${tag(E.status,E.status==='Fechada'?'t-ok':'t-am')}<br>Total bruto <b>${dinheiro(E.tot.bruto)}</b> · líquido <b>${dinheiro(E.tot.liq)}</b> · FGTS <b>${dinheiro(E.tot.fgts)}</b> (${E.tot.n} colaboradores). <span class="mut">Estimativa ilustrativa.</span>`;
+  if(E.status!=='Fechada')t+=B.length?'<br><br>⛔ <b>Impedimentos para fechar ('+B.length+'):</b><br>'+B.map(x=>'• '+x.txt).join('<br>'):'<br><br>✔ Nenhuma pendência impede o fechamento. Diga <i>“feche a folha”</i> e eu peço a sua confirmação.';
+  return R(t,trace,[]);
+}
+function respFolhaAcao(q,trace){
+  if(!pode('rh','folha'))return negado(trace,'Fechamento de Folha');
+  const F=window.__folha;if(!F)return null;const ym=F.ym(),mes=F.mes(ym);
+  if(/reabr/.test(q)){
+    const just=apos(window.__textoOriginal||'',/(?:porque|motivo|pois|para)\s+(.+)$/i);
+    trace.push({f:'verificar_folha',a:mes,r:F.fechada(ym)?'fechada':'aberta'});
+    if(!F.fechada(ym))return R('A folha de <b>'+mes+'</b> não está fechada.',trace,[]);
+    if(!just||just.length<10)return R('Para reabrir a folha de <b>'+mes+'</b> preciso da justificativa. Diga, por exemplo: <i>reabra a folha porque houve erro nas horas extras do Carlos</i>.',trace,[]);
+    M.pend={k:'folhaReabre',ym,just,desc:'reabrir a folha de '+mes+' (motivo: '+just+')'};guardar();
+    return R('Vou <b>reabrir a folha de '+mes+'</b>. Motivo registrado: <i>'+esc(just)+'</i>. A reabertura fica na Auditoria e gera o evento S-1298 (simulado).<br>Posso confirmar?',trace,[],true);
+  }
+  if(/publi/.test(q)){
+    const E=F.estado(ym);trace.push({f:'verificar_folha',a:mes,r:E.status});
+    if(E.status!=='Fechada')return R('Primeiro é preciso fechar a folha de <b>'+mes+'</b>. Depois eu publico os contracheques.',trace,[]);
+    if(E.f&&E.f.pub)return R('Os contracheques de <b>'+mes+'</b> já foram publicados.',trace,[]);
+    M.pend={k:'folhaPub',ym,desc:'publicar os contracheques de '+mes};guardar();
+    return R('Vou <b>publicar os contracheques de '+mes+'</b> e avisar '+E.tot.n+' colaboradores no app.<br>Posso confirmar?',trace,[],true);
+  }
+  const E=F.estado(ym),B=F.conferencia(ym).filter(x=>x.n==='bloq');
+  trace.push({f:'conferir_pre_requisitos_da_folha',a:mes,r:E.status==='Fechada'?'já fechada':B.length+' impedimento(s)'});
+  if(E.status==='Fechada')return R('A folha de <b>'+mes+'</b> já está fechada.',trace,[]);
+  if(B.length){const r=respFolha(q,trace);r.texto='Não posso fechar ainda: há pendências.<br><br>'+r.texto;return r}
+  M.pend={k:'folhaFecha',ym,desc:'fechar a folha de '+mes+' (bruto '+dinheiro(E.tot.bruto)+', líquido '+dinheiro(E.tot.liq)+')'};guardar();
+  return R('Tudo conferido. Vou <b>fechar a folha de '+mes+'</b>: bruto <b>'+dinheiro(E.tot.bruto)+'</b>, líquido <b>'+dinheiro(E.tot.liq)+'</b>. A competência fica <b>travada</b> e os eventos S-1200 e S-1299 vão para o eSocial (simulado).<br>Posso confirmar?',trace,[],true);
+}
+function respMov(q,c,nomeEnc,trace,texto){
+  const Mv=window.__mov;if(!Mv)return null;
+  const nm=id=>(porId(id)||{}).nome||'?';
+  if(/historic/.test(q)&&nomeEnc&&c){
+    ferrColaborador(trace,c);const H=Mv.historico(c.id);trace.push({f:'consultar_historico_funcional',a:primeiro(c),r:H.length+' registro(s)'});
+    return R(`<b>Histórico funcional de ${esc(c.nome)}</b>:<br>`+(H.length?H.map(h=>`• ${tag(dtBR(h.d),'t-az')} <b>${h.t}</b>${h.x?': '+h.x:''}`).join('<br>'):'Sem registros.'),trace,[]);
+  }
+  const pessoaOk=nomeEnc&&c;
+  const vig=/(a partir|dia \d|\d\/\d|amanha|vigenc)/.test(q)?ymd(acharData(q)):ymd(new Date());
+  const just=apos(texto,/(?:porque|motivo|pois)\s+(.+)$/i)||'Solicitado pelo Ágape Copilot a pedido do usuário.';
+  const isPromo=/\b(promov\w*|promova)\b/.test(q),isSetor=/\b(mude|mudar|transfira|transferir|passe|passar|mova|mover|troque|trocar)\b/.test(q)&&/\bsetor\b/.test(q);
+  const isEsc=/\b(mude|mudar|altere|alterar|passe|passar|troque|trocar)\b/.test(q)&&/\bescala\b/.test(q),isReaj=/\b(reajust\w*|aument\w*)\b/.test(q);
+  if(isPromo||isSetor||isEsc||isReaj){
+    if(!pode('rh','mov'))return negado(trace,'Movimentações de Pessoal');
+    if(!pessoaOk)return R('De qual colaborador? Diga o nome. Exemplo: <i>promova o Carlos para Analista Administrativo com salário de 3.200</i>.',trace,[]);
+    let o=null,desc='';
+    if(isPromo){
+      const cargo=apos(texto,/\bpara\s+(?:o\s+cargo\s+de\s+|cargo\s+de\s+|o\s+cargo\s+|cargo\s+)?([^,;]+?)(?:\s+(?:com|e)\s+(?:novo\s+)?sal[aá]rio.*|\s+(?:ganhando|recebendo).*|\s+a partir.*|\s+porque.*)?$/i);
+      const sal=numBR(apos(texto,/(?:sal[aá]rio(?:\s+de|\s+para)?|ganhando|recebendo)\s*(?:r\$)?\s*([\d.]+(?:,\d{1,2})?)/i));
+      if(!cargo)return R('Para qual cargo? Exemplo: <i>promova a '+esc(primeiro(c))+' para Analista Sênior com salário de 6.000</i>.',trace,[]);
+      o={colab:c.id,tipo:'promocao',para:{cargo:titulo(cargo),sal:sal||''},vig,just};
+      desc='registrar a promoção de '+c.nome+' para '+titulo(cargo)+(sal?' (salário '+dinheiro(sal)+')':'')+', com vigência em '+dtBR(vig);
+    }else if(isSetor){
+      let st=apos(texto,/\bsetor\s+(?:de\s+|da\s+|do\s+)?([^,;]+?)(?:\s+a partir.*|\s+porque.*)?$/i);
+      if(!st)return R('Para qual setor? Exemplo: <i>mude a '+esc(primeiro(c))+' para o setor Financeiro</i>.',trace,[]);
+      o={colab:c.id,tipo:'setor',para:{setor:titulo(st)},vig,just};desc='registrar a mudança de setor de '+c.nome+' para '+titulo(st)+', com vigência em '+dtBR(vig);
+    }else if(isEsc){
+      const e=(q.match(/(5x2|6x1|12x36)/)||[])[1];if(!e)return R('Para qual escala? Opções: <b>5x2</b>, <b>6x1</b> ou <b>12x36</b>.',trace,[]);
+      o={colab:c.id,tipo:'escala',para:{escala:e},vig,just};desc='registrar a mudança de escala de '+c.nome+' para '+e+', com vigência em '+dtBR(vig);
+    }else{
+      const pc=numBR(apos(texto,/(\d+(?:,\d+)?)\s*%/)),sal=numBR(apos(texto,/(?:sal[aá]rio(?:\s+de|\s+para)?|para)\s*(?:r\$)?\s*([\d.]+(?:,\d{1,2})?)/i));
+      const novo=pc?Math.round(c.sal*(1+pc/100)*100)/100:sal;
+      if(!novo)return R('Qual o novo salário ou o percentual? Exemplo: <i>reajuste o salário do '+esc(primeiro(c))+' em 5%</i>.',trace,[]);
+      o={colab:c.id,tipo:'reajuste',para:{sal:novo},vig,just};desc='registrar o reajuste de '+c.nome+' para '+dinheiro(novo)+(pc?' ('+pc+'%)':'')+', com vigência em '+dtBR(vig);
+    }
+    const d=Mv.criar(o,true);trace.push({f:'validar_movimentacao',a:primeiro(c),r:d.ok?'ok':d.err});
+    if(!d.ok)return R('Não posso registrar essa movimentação: '+esc(d.err),trace,[]);
+    M.pend={k:'movCriar',o,desc,quem:c.nome};guardar();
+    return R('Vou <b>'+esc(desc)+'</b>.<br>Ela entra como <b>Pendente</b> de aprovação do RH e fica na Auditoria.<br>Posso confirmar?',trace,[],true);
+  }
+  /* lista de movimentações */
+  const L=(S.mov||[]).slice();trace.push({f:'consultar_movimentacoes',a:nomeEnc&&c?primeiro(c):'todas',r:L.length+' registro(s)'});
+  const F=L.filter(m=>!(nomeEnc&&c)||m.colab===c.id).filter(m=>!/pendente|aguardando/.test(q)||m.status==='Pendente').filter(m=>!/agendad/.test(q)||m.status==='Agendada');
+  return R(`Movimentações${F.length?' ('+F.length+')':''}:<br>`+(F.length?F.map(m=>`• <b>${esc(nm(m.colab))}</b>: ${Mv.tipos[m.tipo]} ${tag(m.status,m.status==='Pendente'?'t-am':m.status==='Aplicada'?'t-ok':m.status==='Agendada'?'t-az':'t-cz')} (vigência ${dtBR(m.vig)})`).join('<br>'):'Nenhuma encontrada.')+'<div class="mut">Valores de salário não são exibidos no chat.</div>',trace,[]);
+}
+function respMovDecide(q,c,nomeEnc,trace,texto){
+  if(!pode('rh','$mov'))return negado(trace,'Aprovação de movimentações (perfil Analista de RH)');
+  const Mv=window.__mov;if(!Mv)return null;
+  const nm=id=>(porId(id)||{}).nome||'?';
+  const dec=/(recus|rejeit)/.test(q)?'Recusada':'Aprovada';
+  const L=(S.mov||[]).filter(m=>m.status==='Pendente'&&(!(nomeEnc&&c)||m.colab===c.id));
+  trace.push({f:'buscar_movimentacoes_pendentes',a:nomeEnc&&c?primeiro(c):'todas',r:L.length+' pendente(s)'});
+  if(!L.length)return R('Não há movimentação pendente'+(nomeEnc&&c?' de '+esc(primeiro(c)):'')+'.',trace,[]);
+  if(L.length>1)return R('Há <b>'+L.length+'</b> pendentes: '+L.map(m=>esc(nm(m.colab))+' ('+Mv.tipos[m.tipo].toLowerCase()+')').join(', ')+'. Eu decido <b>uma por vez</b>. Diga de quem, por exemplo: <i>aprove a movimentação da '+esc(primeiro(porId(L[0].colab)))+'</i>.',trace,[]);
+  const m=L[0],quem=nm(m.colab);let sal=null;
+  if((m.tipo==='promocao'||m.tipo==='reajuste')&&!m.para.sal&&dec==='Aprovada'){
+    sal=numBR(apos(texto,/(?:sal[aá]rio(?:\s+de|\s+para)?|com|para)\s*(?:r\$)?\s*([\d.]+(?:,\d{1,2})?)/i));
+    if(!sal)return R('A promoção de <b>'+esc(quem)+'</b> foi solicitada sem salário. Informe o novo salário para aprovar. Exemplo: <i>aprove a movimentação do '+esc(primeiro(porId(m.colab)))+' com salário de 3.200</i>.',trace,[]);
+  }
+  const desc=(dec==='Aprovada'?'aprovar':'recusar')+' a '+Mv.tipos[m.tipo].toLowerCase()+' de '+quem+' (vigência '+dtBR(m.vig)+')';
+  M.pend={k:'movDecide',id:m.id,dec,sal,desc,quem};guardar();
+  return R('Vou <b>'+esc(desc)+'</b>.'+(dec==='Aprovada'?' Se a vigência já chegou, ela é aplicada agora; se for futura, fica agendada.':'')+'<br>Posso confirmar?',trace,[],true);
+}
 function respExporta(q,trace){
   if(!souRH())return R('A exportação de relatórios fica no <b>Painel do RH</b>. Posso levar você até lá.',trace,[{rot:'Ir para o Painel do RH',v:'rh',t:'relat'}]);
+  if(!pode('rh','relat'))return negado(trace,'Relatórios e Folha');
   const folha=/folha/.test(q),k=folha?'csvFolha':'csv';
   const desc='gerar o arquivo CSV '+(folha?'para a folha de pagamento':'do espelho de ponto');
   trace.push({f:'preparar_exportacao',a:folha?'folha':'espelho',r:'aguardando confirmação'});
@@ -1187,6 +1953,28 @@ function respExporta(q,trace){
 function executar(){
   const p=M.pend;if(!p)return 'Essa confirmação já foi usada ou expirou. Peça de novo.';
   M.pend=null;guardar();
+  if(p.k==='movCriar'){
+    const r=window.__mov.criar(p.o);
+    if(!r.ok)return '⚠️ Não foi possível registrar: '+esc(r.err);
+    ir('rh','mov',{termos:[n(p.quem)],rot:p.quem});
+    try{log('Copilot','Executou a pedido do usuário (com confirmação): '+p.desc)}catch(e){}
+    return '✅ Pronto: <b>'+esc(p.desc)+'</b>. Situação: <b>Pendente</b> de aprovação do RH.'+(r.aviso?'<br>'+esc(r.aviso):'');
+  }
+  if(p.k==='movDecide'){
+    const r=window.__mov.decidir(p.id,p.dec,p.sal);
+    if(!r.ok)return '⚠️ Não foi possível concluir: '+esc(r.err);
+    ir('rh','mov',{termos:[n(p.quem)],rot:p.quem});
+    try{log('Copilot','Executou a pedido do RH (com confirmação): '+p.desc)}catch(e){}
+    return '✅ Pronto: <b>'+esc(p.desc)+'</b>. Situação: <b>'+esc(r.m.status)+'</b>.';
+  }
+  if(p.k==='folhaFecha'||p.k==='folhaReabre'||p.k==='folhaPub'){
+    const F=window.__folha;let r;
+    if(p.k==='folhaFecha')r=F.fechar(p.ym,eu()?eu().nome:'RH');else if(p.k==='folhaReabre')r=F.reabrir(p.ym,p.just);else r=F.publicar(p.ym);
+    if(!r.ok)return '⚠️ Não foi possível concluir: '+esc(r.err);
+    ir('rh','folha');
+    try{log('Copilot','Executou a pedido do RH (com confirmação): '+p.desc)}catch(e){}
+    return '✅ Pronto: <b>'+esc(p.desc)+'</b>.';
+  }
   if(p.k==='decAtest'||p.k==='decAjuste'){
     ir('rh',p.k==='decAtest'?'atestados':'ajustes',{termos:[n(p.quem)],rot:p.quem});
     const b=document.querySelector('#app [data-act="'+p.k+'"][data-id="'+p.id+'"][data-d="'+p.d+'"]');
@@ -1267,8 +2055,9 @@ function msgHtml(m,i){
   return `<div class="ag-a">${m.t}${(m.tools||[]).map(t=>`<div class="ag-t">🛠 ${esc(t.f)}(${esc(t.a)}) → ${esc(t.r)}</div>`).join('')}${acoesHtml(m.acoes)}${conf}</div>`;
 }
 function chips(){
-  const ex=souRH()?['Mostre os atestados pendentes','Abra o banco de horas da Ana','Quem está atrasado hoje?','Aprove o atestado da Fernanda','Quem está de férias próximas?','Exporte a folha em CSV','A Mariana trabalha amanhã?'].concat(TEM_RH?['Abra os afastamentos','Onde faço uma admissão?']:[])
-    :['Onde envio um atestado?','Qual é o meu saldo de horas?','Quando é a minha próxima folga?','Esqueci de bater o ponto. O que faço?','Onde vejo o comprovante da batida?'];
+  const R_=[['Mostre os atestados pendentes','atestados'],['Abra o banco de horas da Ana','banco'],['Quem está atrasado hoje?','dashboard'],['Aprove o atestado da Fernanda','atestados'],['Quem está de férias próximas?','ferias'],['Exporte a folha em CSV','relat'],['Como está o fechamento da folha?','folha'],['Mostre as movimentações pendentes','mov'],['Histórico do Carlos','mov'],['A Mariana trabalha amanhã?','escalas'],['Abra os afastamentos','afast'],['Onde faço uma admissão?','adm'],['Abra a auditoria','audit'],['Abra as cercas virtuais','cercas'],['Qual o salário da Ana?','$sal']];
+  const C_=['Onde envio um atestado?','Qual é o meu saldo de horas?','Quando é a minha próxima folga?','Esqueci de bater o ponto. O que faço?','Onde vejo o comprovante da batida?'];
+  const ex=souRH()?R_.filter(x=>pode('rh',x[1])&&(TEM_RH||!['afast','adm','ferias'].includes(x[1]))).map(x=>x[0]).slice(0,8):C_;
   $('ag-ch').innerHTML=ex.map(e=>`<button type="button" class="ag-chip">${esc(e)}</button>`).join('');
 }
 function desenhar(){
@@ -1296,6 +2085,8 @@ function enviar(t){
   },380);
 }
 function ir(v,t,filtro,marc){
+  if(!pode(v,t))return;
+  if(window.__portal)window.__portal.mostrarApp();
   FILT=filtro&&filtro.termos&&filtro.termos.length?{v,t,termos:filtro.termos,rot:filtro.rot}:null;
   if(marc)marcFiltro=marc;
   if(v==='rh'){view='rh';rhTela=t}else{view='col';tela=t}
@@ -1317,7 +2108,9 @@ $('ag-pnl').addEventListener('click',e=>{
 });
 /* troca de perfil (app/RH): atualiza as sugestões */
 ['bCol','bRh'].forEach(id=>{const b=document.getElementById(id);if(b)b.addEventListener('click',()=>setTimeout(chips,50))});
-window.__agente={responder,buscarTela,feriados};
+window.__agente={responder,buscarTela,feriados,
+  abrir:t=>{$('ag-pnl').classList.add('on');desenhar();if(t)enviar(t);else $('ag-i').focus()},
+  atualizar:()=>{M={msgs:[],ctx:{colab:null,assunto:''}};guardar();desenhar()}};
 })();
 
 </script>

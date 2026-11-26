@@ -522,6 +522,12 @@ const guardar=()=>{try{M.msgs=M.msgs.slice(-40);localStorage.setItem(CK,JSON.str
 const n=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9\/\s]/g,' ').replace(/\s+/g,' ').trim();
 const tem=(q,re)=>re.test(q);
 const souRH=()=>view==='rh';
+const pode=(v,t)=>!window.__perm||window.__perm.pode(v,t);
+const perfilNome=()=>window.__perm?window.__perm.perfil():'';
+function negado(trace,nomeTela){
+  trace.push({f:'verificar_permissao',a:perfilNome()+' → '+nomeTela,r:'negado'});
+  return R('Seu perfil (<b>'+esc(perfilNome())+'</b>) não tem acesso a <b>'+esc(nomeTela)+'</b>. Se precisar, peça a liberação ao administrador do sistema.',trace,[]);
+}
 const todos=()=>S.colabs.concat(S.desligados||[]);
 const eu=()=>todos().find(c=>c.id===S.me);
 const porId=id=>todos().find(c=>c.id===id);
@@ -558,18 +564,20 @@ const TELAS=[
  {v:'rh',t:'marcacoes',r:'Marcações',k:['marcacoes','marcacao','batidas','todas as batidas','registros de ponto','afd','origem da batida','comprovante','nsr'],d:'Todas as batidas, do relógio e do celular.'},
  {v:'rh',t:'cercas',r:'Cercas virtuais',k:['cerca','cercas','cerca virtual','cercas virtuais','gps','localizacao','raio','geofence','fora da cerca','mapa'],d:'Locais permitidos para bater o ponto no celular.'},
  {v:'rh',t:'equip',r:'Equipamentos',k:['equipamento','equipamentos','relogio de ponto','relogios','control id','idface','biometria','catraca'],d:'Relógios de ponto conectados.'},
- {v:'rh',t:'relat',r:'Relatórios e folha',k:['relatorio','relatorios','folha','exportar','exportacao','csv','fechamento','fechar o mes','excel'],d:'Relatórios e exportação para a folha de pagamento.'},
+ {v:'rh',t:'relat',r:'Relatórios e folha',k:['relatorio','relatorios','exportar','exportacao','csv','excel','espelho de ponto'],d:'Relatórios e exportação para a folha de pagamento.'},
  {v:'rh',t:'audit',r:'Auditoria',k:['auditoria','historico de acoes','log','logs','quem alterou','quem mexeu','rastro'],d:'Quem fez o quê e quando (inclusive as consultas do assistente).'},
  {v:'rh',rh:1,t:'adm',r:'Admissão',k:['admissao','admitir','contratar','contratacao','novo funcionario','novo colaborador','documentos admissionais','exame admissional','contrato de experiencia','aso admissional'],d:'Documentos, exame admissional, contrato e eSocial da contratação.'},
  {v:'rh',rh:1,t:'dem',r:'Demissão',k:['demissao','demitir','rescisao','desligamento','desligar','trct','aviso previo','acerto','multa do fgts'],d:'Estimativa de rescisão, checklist e termo.'},
  {v:'rh',rh:1,t:'afast',r:'INSS e afastamentos',k:['inss','afastamento','afastamentos','afastado','cat','auxilio doenca','maternidade','licenca maternidade','pericia','acidente de trabalho','licenca medica','retorno ao trabalho'],d:'15 dias pagos pela empresa, INSS a partir do 16º dia, CAT e exame de retorno.'},
  {v:'rh',rh:1,t:'ferias',r:'Férias',k:['ferias','ferias proximas','vencimento de ferias','ferias vencidas','programar ferias','aviso de ferias','quem esta de ferias','periodo concessivo','abono pecuniario','alerta de ferias','alertas de ferias','ferias a vencer'],d:'Férias em andamento, próximas e a vencer, com alertas (aviso de 30 dias, pagamento e período concessivo).'},
+ {v:'rh',rh:1,t:'mov',r:'Movimentações de Pessoal',k:['movimentacao','movimentacoes','promocao','promocoes','promover','mudanca de setor','trocar de setor','transferencia','transferir','mudanca de escala','mudanca de cargo','reajuste','aumento salarial','historico funcional','historico do colaborador'],d:'Promoção, mudança de setor, escala, empresa e reajuste, com aprovação, vigência e histórico funcional.'},
+ {v:'rh',rh:1,t:'folha',r:'Fechamento de Folha',k:['fechamento de folha','fechar a folha','fechamento','folha','folha de pagamento','competencia','custo da folha','conferencia da folha','publicar contracheques'],d:'Conferência, cálculo, fechamento e travamento da competência, com exportação e eSocial.'},
  {v:'rh',rh:1,t:'api',r:'API e integrações',k:['api','integracao','integracoes','esocial','webhook','token','rest','endpoint'],d:'Rotas da API, exemplo de resposta e fila do eSocial.'}
 ];
 const REGEX_K={};
 function casa(q,k){const re=REGEX_K[k]||(REGEX_K[k]=new RegExp('(^| )'+k+'(s|es)?( |$)'));return re.test(q)}
-function buscarTela(q){
-  return TELAS.filter(t=>!t.rh||TEM_RH).map(t=>{let s=0;for(const k of t.k)if(casa(q,k))s+=k.indexOf(' ')>0?2.5:1.5;if((t.v==='rh')===souRH())s+=.4;return{t,s}})
+function buscarTela(q,neg){
+  return TELAS.filter(t=>(!t.rh||TEM_RH)&&(neg?!pode(t.v,t.t):pode(t.v,t.t))).map(t=>{let s=0;for(const k of t.k)if(casa(q,k))s+=k.indexOf(' ')>0?2.5:1.5;if((t.v==='rh')===souRH())s+=.4;return{t,s}})
     .filter(x=>x.s>=1.5).sort((a,b)=>b.s-a.s).reduce((L,x)=>{if(!L.length)L.push(x);else if(L.length<2&&x.s>=L[0].s*0.6&&!(x.t.t===L[0].t.t))L.push(x);return L},[]).map(x=>x.t);
 }
 const acaoTela=t=>({rot:'Abrir: '+t.r+(((t.v==='rh')!==souRH())?(t.v==='rh'?' (no Painel do RH)':' (no App do colaborador)'):''),v:t.v,t:t.t});
@@ -582,6 +590,7 @@ const REGRAS=[
  ['Salário com cuidado','No app, só o seu. No Painel do RH, eu mostro e deixo registrado na Auditoria.'],
  ['Tudo fica registrado','Toda consulta que envolve uma pessoa entra na tela Auditoria (quem, o quê e quando).'],
  ['Não invento','Se a informação não está nos dados, eu digo que não encontrei e indico a tela certa.'],
+ ['Respeito o seu perfil','Só abro e só executo o que o seu perfil de acesso permite. Se você pedir algo de outro perfil, eu aviso e indico como pedir a liberação.'],
  ['Só executo com a sua confirmação','Aprovar, recusar ou exportar só acontece depois do seu “Confirmar”, um item por vez, só no Painel do RH, e fica na Auditoria como ação do Copilot.']
 ];
 
@@ -678,6 +687,7 @@ function respPendencias(trace){
   return R(`Pendências do RH:<br>• <b>${a.length}</b> atestado(s) para aprovar${a.length?': '+a.map(x=>esc(nm(x))).join(', '):''}<br>• <b>${j.length}</b> ajuste(s) de ponto${j.length?': '+j.map(x=>esc(nm(x))).join(', '):''}`,trace,[acaoTela(TELAS.find(t=>t.v==='rh'&&t.t==='atestados')),acaoTela(TELAS.find(t=>t.v==='rh'&&t.t==='ajustes'))]);
 }
 function respSalario(c,trace){
+  if(souRH()&&c.id!==S.me&&!pode('rh','$sal'))return negado(trace,'Salários (perfil Analista de RH)');
   ferrColaborador(trace,c);
   if(souRH()){try{log('Assistente','Consultou salário de '+c.nome)}catch(e){}}
   trace.push({f:'consultar_salario',a:primeiro(c),r:souRH()?'exibido e registrado na auditoria':'exibido (é o próprio)'});
@@ -698,15 +708,25 @@ function respRh(q,trace){
 function ajuda(){
   const ex=souRH()?['Quem está atrasado hoje?','Qual o banco de horas da Ana?','A Mariana trabalha amanhã?','Onde aprovo atestados?','Tem pendência para aprovar?'].concat(TEM_RH?['Onde faço uma admissão?','Quais afastamentos estão em andamento?','Onde está a rescisão?']:[])
     :['Onde envio um atestado?','Qual é o meu saldo de horas?','Quando é a minha próxima folga?','Esqueci de bater o ponto. O que faço?','Onde vejo o comprovante da batida?'];
-  const AF=(TEM_RH&&souRH()&&window.__ferias)?window.__ferias.alertas():[];
+  const AF=(TEM_RH&&souRH()&&window.__ferias&&pode('rh','ferias'))?window.__ferias.alertas():[];
   const aviso=AF.length?`<div class="ag-alerta">🔔 <b>Alerta de férias:</b> ${AF.length} item(ns) pedem atenção (${AF.filter(a=>a.n==='crit').length} crítico(s)). Diga <i>“mostre as férias próximas”</i> e eu abro a tela.</div>`:'';
   return R(souRH()
-    ?`Oi! Eu sou o <b>Ágape Copilot</b> do <b>${NOME}</b>. Você não precisa procurar menus: diga o que precisa e eu <b>abro a tela já com o filtro preenchido</b>, consulto os dados e, se você pedir, <b>executo a tarefa</b> (aprovar, recusar, exportar) depois do seu “Confirmar”. Sigo as regras de LGPD (botão ⚖) e lembro do que conversamos.<br><div class="mut" style="margin-top:6px">Experimente:</div>`+aviso
+    ?`Oi! Eu sou o <b>Ágape Copilot</b> do <b>${NOME}</b>${perfilNome()?` (perfil <b>${esc(perfilNome())}</b>)`:''}. Você não precisa procurar menus: diga o que precisa e eu <b>abro a tela já com o filtro preenchido</b>, consulto os dados e, se você pedir, <b>executo a tarefa</b> (aprovar, recusar, exportar) depois do seu “Confirmar”. Sigo as regras de LGPD (botão ⚖) e lembro do que conversamos.<br><div class="mut" style="margin-top:6px">Experimente:</div>`+aviso
     :`Oi! Eu sou o <b>Ágape Copilot</b> do <b>${NOME}</b>. Diga o que precisa e eu <b>abro a tela certa</b> ou consulto os seus dados (saldo, folga, ponto de hoje). Sigo as regras de LGPD (botão ⚖).<br><div class="mut" style="margin-top:6px">Experimente:</div>`,[],AF.length?[acaoTela(TELAS.find(t=>t.v==='rh'&&t.t==='ferias'))]:[]);
 }
 
 /* ---------- o "cérebro": decide o que fazer com a frase ---------- */
 function responder(texto){
+  const r=responder0(texto);
+  if(window.__perm&&window.__perm.logado()){
+    const nt=x=>{const t=TELAS.find(y=>y.v===x.v&&y.t===x.t);return t?t.r:x.t};
+    if(r.nav&&!pode(r.nav.v,r.nav.t))return negado([],nt(r.nav));
+    if(souRH()&&!pode('rh','escalas')&&r.tools.some(x=>x.f==='consultar_calendario'&&x.a!=='feriados'&&eu()&&x.a.indexOf(primeiro(eu()))!==0))return negado([],'Escalas de Trabalho');
+    r.acoes=(r.acoes||[]).filter(a=>pode(a.v,a.t));
+  }
+  return r;
+}
+function responder0(texto){
   const q=n(texto),trace=[];
   if(!q)return ajuda();
   if(/^(oi|ola|bom dia|boa tarde|boa noite|e ai|ajuda|ajudar|help|o que voce faz|o que voce sabe|menu)( |$)/.test(q)&&q.split(' ').length<=6)return ajuda();
@@ -730,8 +750,13 @@ function responder(texto){
   const verbo=/\b(onde|aonde|como (eu )?(acesso|faco|vejo|encontro|chego|abro|envio|mando|peco|registro)|abrir|abre|abra|ir para|vai para|me leve|leva|mostrar|mostra|tela de|menu|acessar|qual tela|encontro|fica|localizar|procuro|preciso de|esqueci|errei|o que (eu )?faco|quero (enviar|mandar|pedir|abrir|cadastrar|fazer|corrigir))\b/.test(q);
   const lembrar=()=>{if(c){M.ctx.colab=c.id}};
   /* ferramentas de dados (só quando não é pergunta "onde fica") */
-  if(!TEM_RH&&/\b(admiss\w*|demiss\w*|rescis\w*|inss|afastament\w*|esocial|cat|ferias)\b/.test(q)&&!/atestad/.test(q))
+  if(!TEM_RH&&/\b(admiss\w*|demiss\w*|rescis\w*|inss|afastament\w*|esocial|cat|ferias|fechamento|promoc\w*|promov\w*|movimenta\w*|transferenc\w*|reajuste)\b/.test(q)&&!/atestad/.test(q))
     return R('Esse assunto (admissão, demissão, INSS e afastamentos, eSocial) faz parte do <b>Ágape RH completo</b>. Esta demonstração mostra só o <b>ponto</b>: app do colaborador, cercas virtuais, comprovantes, banco de horas e atestados.',[{f:'buscar_tela',a:texto.slice(0,40),r:'módulo fora desta demo'}],[]);
+  window.__textoOriginal=texto;
+  if(!verbo&&TEM_RH&&/\b(feche|fechar|encerre|encerrar|reabra|reabrir)\b/.test(q)&&/folha/.test(q))return respFolhaAcao(q,trace);
+  if(!verbo&&TEM_RH&&/\b(publique|publicar)\b/.test(q)&&/(contracheque|holerite)/.test(q))return respFolhaAcao(q,trace);
+  if(!verbo&&TEM_RH&&/\b(aprove|aprovar|recuse|recusar|rejeite)\b/.test(q)&&/(movimenta|promoc|reajuste|transferenc)/.test(q))return respMovDecide(q,c,nomeEnc,trace,texto);
+  if(!verbo&&TEM_RH&&(/\b(promov\w*|promova)\b/.test(q)||(/\b(mude|mudar|transfira|transferir|passe|passar|mova|mover|troque|trocar|altere|alterar)\b/.test(q)&&/\b(setor|escala)\b/.test(q))||(/\b(reajust\w*|aument\w*)\b/.test(q)&&nomeEnc)))return respMov(q,c,nomeEnc,trace,texto);
   if(!verbo&&TEM_RH&&/\b(avise|avisar|notifique|notificar|alerte|alertar)\b/.test(q)&&/ferias/.test(q))
     return respAvisoFerias(q,c,nomeEnc,trace);
   if(!verbo&&/\b(aprove|aprovar|aprovo|recuse|recusar|rejeite|negue)\b/.test(q)&&/(atestad|ajuste|correcao|batida)/.test(q)&&!/\b(para|a|tem|quais|quantos|ha|existe|existem|posso) (aprovar|recusar)\b/.test(q))
@@ -741,6 +766,8 @@ function responder(texto){
   const dados=()=>{
     let r=null,tp=null;
     if(TEM_RH&&/ferias/.test(q)&&(souRH()||c)){lembrar();r=respFerias(q,c,(nomeEnc||!souRH())&&c,trace);tp=r&&souRH()?'ferias':null}
+    else if(TEM_RH&&souRH()&&/(folha|fechamento)/.test(q)&&!/atestad/.test(q)){r=respFolha(q,trace);tp=r?'folha':null}
+    else if(TEM_RH&&souRH()&&(/(movimenta|promoc|transferenc|reajuste)/.test(q)||(/historico/.test(q)&&nomeEnc))){lembrar();r=respMov(q,c,nomeEnc,trace,texto);tp=r?'mov':null}
     else if(/(pendenc|pendente|aprovar|para aprovar|a aprovar)/.test(q)){ if(!souRH())return R('Pendências de aprovação ficam com o RH. Veja os seus pedidos na tela <b>Atestados</b> e <b>Corrigir ponto</b>.',trace,[acaoTela(TELAS.find(t=>t.t==='atestados'&&t.v==='col'))]);r=respPendencias(trace);tp='atestados';}
     else if(/(salario|quanto (eu )?(ganho|recebo)|contracheque|holerite|liquido)/.test(q)){ if(!c)r=R('De qual colaborador? Diga o nome ou a matrícula (exemplo: <b>salário da Ana</b>).',trace,[]);else{lembrar();r=respSalario(c,trace)}}
     else if(/(atestad|licenca|afastad|afastamento)/.test(q)&&!(TEM_RH&&souRH()&&semPessoa&&/(inss|afastament|afastad)/.test(q))){lembrar();r=respAtestado(q,semPessoa&&souRH()?null:c,trace);tp='atestados';}
@@ -766,6 +793,7 @@ function responder(texto){
     return rr;
   }
   if(verbo){const r=dados();if(r)return r}
+  if(window.__perm&&window.__perm.logado()){const ng=buscarTela(q,true);if(ng.length)return negado(trace,ng[0].r)}
   if(c&&nomeEnc){lembrar();return R(`Encontrei <b>${esc(c.nome)}</b> (${esc(c.cargo)}, ${esc(c.setor)}). O que você quer saber: <b>ponto de hoje</b>, <b>banco de horas</b>, <b>escala/folga</b> ou <b>atestados</b>?`,(ferrColaborador(trace,c),trace),[]);}
   trace.push({f:'buscar_tela',a:texto.slice(0,40),r:'nada encontrado'});
   return R('Não encontrei isso na demonstração. Tente com outras palavras (exemplos: <i>atestado</i>, <i>banco de horas</i>, <i>escala</i>, <i>cerca virtual</i>'+(TEM_RH?', <i>admissão</i>, <i>INSS</i>':'')+'). Eu só respondo com o que existe nos dados desta demo (regra 6).',trace,[]);
@@ -782,7 +810,7 @@ function filtroDe(q,pessoa,tid){
     if(f){termos.push(f[0]);rot.push(f[1])}
     return termos.length?{termos,rot:rot.join(' · ')}:null;
   }
-  const ST=[['pendente','pendente'],['aprovad','aprovado'],['recusad','recusado'],['atrasad','atrasado'],['ausent','ausente'],['presente','presente'],['afastad','afastado'],['vencid','vencida'],['programad','programada'],['em gozo','em gozo'],['a vencer','a vencer'],['concluid','concluida']];
+  const ST=[['pendente','pendente'],['aprovad','aprovado'],['recusad','recusado'],['atrasad','atrasado'],['ausent','ausente'],['presente','presente'],['afastad','afastado'],['vencid','vencida'],['programad','programada'],['em gozo','em gozo'],['a vencer','a vencer'],['concluid','concluida'],['agendad','agendada'],['aplicad','aplicada'],['cancelad','cancelada']];
   for(const [k,t] of ST)if(q.includes(k)){termos.push(t);rot.push(t[0].toUpperCase()+t.slice(1))}
   if(['dashboard','colabs','banco'].includes(tid)){
     for(const sc of [...new Set(S.colabs.map(x=>x.setor))])if(casa(q,n(sc))){termos.push(n(sc));rot.push('Setor '+sc)}
@@ -810,7 +838,9 @@ render=function(){_renderCop.apply(this,arguments);try{aplicarFiltro()}catch(e){
 /* ---------- ações operacionais (sempre com confirmação) ---------- */
 function respAcao(q,c,nomeEnc,trace){
   if(!souRH())return R('Eu só executo ações (aprovar, recusar, exportar) no <b>Painel do RH</b>, com confirmação. No App do colaborador eu consulto e levo você até as telas.',trace,[{rot:'Ir para o Painel do RH',v:'rh',t:'dashboard'}]);
-  const aj=/ajuste|correcao|batida/.test(q),dec=/(recus|rejeit|neg)/.test(q)?'Recusado':'Aprovado';
+  const aj=/ajuste|correcao|batida/.test(q);
+  if(!pode('rh',aj?'ajustes':'atestados'))return negado(trace,aj?'Aprovação de Ajustes de Ponto':'Aprovação de Atestados');
+  const dec=/(recus|rejeit|neg)/.test(q)?'Recusado':'Aprovado';
   const L=(aj?S.ajustes:S.atestados).filter(x=>x.status==='Pendente'&&(!nomeEnc||x.colab===c.id));
   const nm=x=>(porId(x.colab)||{}).nome||'?';
   trace.push({f:aj?'buscar_ajustes_pendentes':'buscar_atestados_pendentes',a:nomeEnc?primeiro(c):'todos',r:L.length+' pendente(s)'});
@@ -849,6 +879,7 @@ function respFerias(q,c,nomeEnc,trace){
 }
 function respAvisoFerias(q,c,nomeEnc,trace){
   if(!souRH())return R('O aviso de férias é enviado pelo RH. Posso levar você até o Painel do RH.',trace,[{rot:'Ir para o Painel do RH',v:'rh',t:'ferias'}]);
+  if(!pode('rh','ferias'))return negado(trace,'Férias e Alertas');
   const nm=id=>(porId(id)||{}).nome||'?';
   const L=(S.ferias||[]).filter(f=>f.status!=='Cancelada'&&window.__ferias.sit(f)==='Programada'&&!f.aviso&&(!nomeEnc||f.colab===c.id)).sort((a,b)=>a.ini<b.ini?-1:1);
   trace.push({f:'buscar_ferias_sem_aviso',a:nomeEnc?primeiro(c):'todos',r:L.length+' pendente(s)'});
@@ -860,8 +891,109 @@ function respAvisoFerias(q,c,nomeEnc,trace){
   M.pend={k:'ferAviso',id:f.id,desc,quem};guardar();
   return R('Vou <b>'+esc(desc)+'</b>. O colaborador recebe a notificação no app e a ação fica na Auditoria.<br>Posso confirmar?',trace,[],true);
 }
+
+const titulo=t=>String(t).replace(/\S+/g,w=>/^(de|da|do|e|a|o|dos|das)$/i.test(w)?w.toLowerCase():w[0].toUpperCase()+w.slice(1).toLowerCase());
+const numBR=t=>{if(!t)return null;const v=parseFloat(String(t).trim().replace(/\./g,'').replace(',','.'));return isNaN(v)?null:v};
+const apos=(texto,re)=>{const m=texto.match(re);return m?m[1].trim().replace(/[.!?]+$/,''):null};
+function respFolha(q,trace){
+  const F=window.__folha;if(!F)return null;
+  const ym=F.ym(),E=F.estado(ym),B=F.conferencia(ym).filter(x=>x.n==='bloq');
+  trace.push({f:'consultar_folha',a:F.mes(ym),r:E.status+', '+B.length+' impedimento(s)'});
+  let t=`Folha de <b>${F.mes(ym)}</b>: ${tag(E.status,E.status==='Fechada'?'t-ok':'t-am')}<br>Total bruto <b>${dinheiro(E.tot.bruto)}</b> · líquido <b>${dinheiro(E.tot.liq)}</b> · FGTS <b>${dinheiro(E.tot.fgts)}</b> (${E.tot.n} colaboradores). <span class="mut">Estimativa ilustrativa.</span>`;
+  if(E.status!=='Fechada')t+=B.length?'<br><br>⛔ <b>Impedimentos para fechar ('+B.length+'):</b><br>'+B.map(x=>'• '+x.txt).join('<br>'):'<br><br>✔ Nenhuma pendência impede o fechamento. Diga <i>“feche a folha”</i> e eu peço a sua confirmação.';
+  return R(t,trace,[]);
+}
+function respFolhaAcao(q,trace){
+  if(!pode('rh','folha'))return negado(trace,'Fechamento de Folha');
+  const F=window.__folha;if(!F)return null;const ym=F.ym(),mes=F.mes(ym);
+  if(/reabr/.test(q)){
+    const just=apos(window.__textoOriginal||'',/(?:porque|motivo|pois|para)\s+(.+)$/i);
+    trace.push({f:'verificar_folha',a:mes,r:F.fechada(ym)?'fechada':'aberta'});
+    if(!F.fechada(ym))return R('A folha de <b>'+mes+'</b> não está fechada.',trace,[]);
+    if(!just||just.length<10)return R('Para reabrir a folha de <b>'+mes+'</b> preciso da justificativa. Diga, por exemplo: <i>reabra a folha porque houve erro nas horas extras do Carlos</i>.',trace,[]);
+    M.pend={k:'folhaReabre',ym,just,desc:'reabrir a folha de '+mes+' (motivo: '+just+')'};guardar();
+    return R('Vou <b>reabrir a folha de '+mes+'</b>. Motivo registrado: <i>'+esc(just)+'</i>. A reabertura fica na Auditoria e gera o evento S-1298 (simulado).<br>Posso confirmar?',trace,[],true);
+  }
+  if(/publi/.test(q)){
+    const E=F.estado(ym);trace.push({f:'verificar_folha',a:mes,r:E.status});
+    if(E.status!=='Fechada')return R('Primeiro é preciso fechar a folha de <b>'+mes+'</b>. Depois eu publico os contracheques.',trace,[]);
+    if(E.f&&E.f.pub)return R('Os contracheques de <b>'+mes+'</b> já foram publicados.',trace,[]);
+    M.pend={k:'folhaPub',ym,desc:'publicar os contracheques de '+mes};guardar();
+    return R('Vou <b>publicar os contracheques de '+mes+'</b> e avisar '+E.tot.n+' colaboradores no app.<br>Posso confirmar?',trace,[],true);
+  }
+  const E=F.estado(ym),B=F.conferencia(ym).filter(x=>x.n==='bloq');
+  trace.push({f:'conferir_pre_requisitos_da_folha',a:mes,r:E.status==='Fechada'?'já fechada':B.length+' impedimento(s)'});
+  if(E.status==='Fechada')return R('A folha de <b>'+mes+'</b> já está fechada.',trace,[]);
+  if(B.length){const r=respFolha(q,trace);r.texto='Não posso fechar ainda: há pendências.<br><br>'+r.texto;return r}
+  M.pend={k:'folhaFecha',ym,desc:'fechar a folha de '+mes+' (bruto '+dinheiro(E.tot.bruto)+', líquido '+dinheiro(E.tot.liq)+')'};guardar();
+  return R('Tudo conferido. Vou <b>fechar a folha de '+mes+'</b>: bruto <b>'+dinheiro(E.tot.bruto)+'</b>, líquido <b>'+dinheiro(E.tot.liq)+'</b>. A competência fica <b>travada</b> e os eventos S-1200 e S-1299 vão para o eSocial (simulado).<br>Posso confirmar?',trace,[],true);
+}
+function respMov(q,c,nomeEnc,trace,texto){
+  const Mv=window.__mov;if(!Mv)return null;
+  const nm=id=>(porId(id)||{}).nome||'?';
+  if(/historic/.test(q)&&nomeEnc&&c){
+    ferrColaborador(trace,c);const H=Mv.historico(c.id);trace.push({f:'consultar_historico_funcional',a:primeiro(c),r:H.length+' registro(s)'});
+    return R(`<b>Histórico funcional de ${esc(c.nome)}</b>:<br>`+(H.length?H.map(h=>`• ${tag(dtBR(h.d),'t-az')} <b>${h.t}</b>${h.x?': '+h.x:''}`).join('<br>'):'Sem registros.'),trace,[]);
+  }
+  const pessoaOk=nomeEnc&&c;
+  const vig=/(a partir|dia \d|\d\/\d|amanha|vigenc)/.test(q)?ymd(acharData(q)):ymd(new Date());
+  const just=apos(texto,/(?:porque|motivo|pois)\s+(.+)$/i)||'Solicitado pelo Ágape Copilot a pedido do usuário.';
+  const isPromo=/\b(promov\w*|promova)\b/.test(q),isSetor=/\b(mude|mudar|transfira|transferir|passe|passar|mova|mover|troque|trocar)\b/.test(q)&&/\bsetor\b/.test(q);
+  const isEsc=/\b(mude|mudar|altere|alterar|passe|passar|troque|trocar)\b/.test(q)&&/\bescala\b/.test(q),isReaj=/\b(reajust\w*|aument\w*)\b/.test(q);
+  if(isPromo||isSetor||isEsc||isReaj){
+    if(!pode('rh','mov'))return negado(trace,'Movimentações de Pessoal');
+    if(!pessoaOk)return R('De qual colaborador? Diga o nome. Exemplo: <i>promova o Carlos para Analista Administrativo com salário de 3.200</i>.',trace,[]);
+    let o=null,desc='';
+    if(isPromo){
+      const cargo=apos(texto,/\bpara\s+(?:o\s+cargo\s+de\s+|cargo\s+de\s+|o\s+cargo\s+|cargo\s+)?([^,;]+?)(?:\s+(?:com|e)\s+(?:novo\s+)?sal[aá]rio.*|\s+(?:ganhando|recebendo).*|\s+a partir.*|\s+porque.*)?$/i);
+      const sal=numBR(apos(texto,/(?:sal[aá]rio(?:\s+de|\s+para)?|ganhando|recebendo)\s*(?:r\$)?\s*([\d.]+(?:,\d{1,2})?)/i));
+      if(!cargo)return R('Para qual cargo? Exemplo: <i>promova a '+esc(primeiro(c))+' para Analista Sênior com salário de 6.000</i>.',trace,[]);
+      o={colab:c.id,tipo:'promocao',para:{cargo:titulo(cargo),sal:sal||''},vig,just};
+      desc='registrar a promoção de '+c.nome+' para '+titulo(cargo)+(sal?' (salário '+dinheiro(sal)+')':'')+', com vigência em '+dtBR(vig);
+    }else if(isSetor){
+      let st=apos(texto,/\bsetor\s+(?:de\s+|da\s+|do\s+)?([^,;]+?)(?:\s+a partir.*|\s+porque.*)?$/i);
+      if(!st)return R('Para qual setor? Exemplo: <i>mude a '+esc(primeiro(c))+' para o setor Financeiro</i>.',trace,[]);
+      o={colab:c.id,tipo:'setor',para:{setor:titulo(st)},vig,just};desc='registrar a mudança de setor de '+c.nome+' para '+titulo(st)+', com vigência em '+dtBR(vig);
+    }else if(isEsc){
+      const e=(q.match(/(5x2|6x1|12x36)/)||[])[1];if(!e)return R('Para qual escala? Opções: <b>5x2</b>, <b>6x1</b> ou <b>12x36</b>.',trace,[]);
+      o={colab:c.id,tipo:'escala',para:{escala:e},vig,just};desc='registrar a mudança de escala de '+c.nome+' para '+e+', com vigência em '+dtBR(vig);
+    }else{
+      const pc=numBR(apos(texto,/(\d+(?:,\d+)?)\s*%/)),sal=numBR(apos(texto,/(?:sal[aá]rio(?:\s+de|\s+para)?|para)\s*(?:r\$)?\s*([\d.]+(?:,\d{1,2})?)/i));
+      const novo=pc?Math.round(c.sal*(1+pc/100)*100)/100:sal;
+      if(!novo)return R('Qual o novo salário ou o percentual? Exemplo: <i>reajuste o salário do '+esc(primeiro(c))+' em 5%</i>.',trace,[]);
+      o={colab:c.id,tipo:'reajuste',para:{sal:novo},vig,just};desc='registrar o reajuste de '+c.nome+' para '+dinheiro(novo)+(pc?' ('+pc+'%)':'')+', com vigência em '+dtBR(vig);
+    }
+    const d=Mv.criar(o,true);trace.push({f:'validar_movimentacao',a:primeiro(c),r:d.ok?'ok':d.err});
+    if(!d.ok)return R('Não posso registrar essa movimentação: '+esc(d.err),trace,[]);
+    M.pend={k:'movCriar',o,desc,quem:c.nome};guardar();
+    return R('Vou <b>'+esc(desc)+'</b>.<br>Ela entra como <b>Pendente</b> de aprovação do RH e fica na Auditoria.<br>Posso confirmar?',trace,[],true);
+  }
+  /* lista de movimentações */
+  const L=(S.mov||[]).slice();trace.push({f:'consultar_movimentacoes',a:nomeEnc&&c?primeiro(c):'todas',r:L.length+' registro(s)'});
+  const F=L.filter(m=>!(nomeEnc&&c)||m.colab===c.id).filter(m=>!/pendente|aguardando/.test(q)||m.status==='Pendente').filter(m=>!/agendad/.test(q)||m.status==='Agendada');
+  return R(`Movimentações${F.length?' ('+F.length+')':''}:<br>`+(F.length?F.map(m=>`• <b>${esc(nm(m.colab))}</b>: ${Mv.tipos[m.tipo]} ${tag(m.status,m.status==='Pendente'?'t-am':m.status==='Aplicada'?'t-ok':m.status==='Agendada'?'t-az':'t-cz')} (vigência ${dtBR(m.vig)})`).join('<br>'):'Nenhuma encontrada.')+'<div class="mut">Valores de salário não são exibidos no chat.</div>',trace,[]);
+}
+function respMovDecide(q,c,nomeEnc,trace,texto){
+  if(!pode('rh','$mov'))return negado(trace,'Aprovação de movimentações (perfil Analista de RH)');
+  const Mv=window.__mov;if(!Mv)return null;
+  const nm=id=>(porId(id)||{}).nome||'?';
+  const dec=/(recus|rejeit)/.test(q)?'Recusada':'Aprovada';
+  const L=(S.mov||[]).filter(m=>m.status==='Pendente'&&(!(nomeEnc&&c)||m.colab===c.id));
+  trace.push({f:'buscar_movimentacoes_pendentes',a:nomeEnc&&c?primeiro(c):'todas',r:L.length+' pendente(s)'});
+  if(!L.length)return R('Não há movimentação pendente'+(nomeEnc&&c?' de '+esc(primeiro(c)):'')+'.',trace,[]);
+  if(L.length>1)return R('Há <b>'+L.length+'</b> pendentes: '+L.map(m=>esc(nm(m.colab))+' ('+Mv.tipos[m.tipo].toLowerCase()+')').join(', ')+'. Eu decido <b>uma por vez</b>. Diga de quem, por exemplo: <i>aprove a movimentação da '+esc(primeiro(porId(L[0].colab)))+'</i>.',trace,[]);
+  const m=L[0],quem=nm(m.colab);let sal=null;
+  if((m.tipo==='promocao'||m.tipo==='reajuste')&&!m.para.sal&&dec==='Aprovada'){
+    sal=numBR(apos(texto,/(?:sal[aá]rio(?:\s+de|\s+para)?|com|para)\s*(?:r\$)?\s*([\d.]+(?:,\d{1,2})?)/i));
+    if(!sal)return R('A promoção de <b>'+esc(quem)+'</b> foi solicitada sem salário. Informe o novo salário para aprovar. Exemplo: <i>aprove a movimentação do '+esc(primeiro(porId(m.colab)))+' com salário de 3.200</i>.',trace,[]);
+  }
+  const desc=(dec==='Aprovada'?'aprovar':'recusar')+' a '+Mv.tipos[m.tipo].toLowerCase()+' de '+quem+' (vigência '+dtBR(m.vig)+')';
+  M.pend={k:'movDecide',id:m.id,dec,sal,desc,quem};guardar();
+  return R('Vou <b>'+esc(desc)+'</b>.'+(dec==='Aprovada'?' Se a vigência já chegou, ela é aplicada agora; se for futura, fica agendada.':'')+'<br>Posso confirmar?',trace,[],true);
+}
 function respExporta(q,trace){
   if(!souRH())return R('A exportação de relatórios fica no <b>Painel do RH</b>. Posso levar você até lá.',trace,[{rot:'Ir para o Painel do RH',v:'rh',t:'relat'}]);
+  if(!pode('rh','relat'))return negado(trace,'Relatórios e Folha');
   const folha=/folha/.test(q),k=folha?'csvFolha':'csv';
   const desc='gerar o arquivo CSV '+(folha?'para a folha de pagamento':'do espelho de ponto');
   trace.push({f:'preparar_exportacao',a:folha?'folha':'espelho',r:'aguardando confirmação'});
@@ -871,6 +1003,28 @@ function respExporta(q,trace){
 function executar(){
   const p=M.pend;if(!p)return 'Essa confirmação já foi usada ou expirou. Peça de novo.';
   M.pend=null;guardar();
+  if(p.k==='movCriar'){
+    const r=window.__mov.criar(p.o);
+    if(!r.ok)return '⚠️ Não foi possível registrar: '+esc(r.err);
+    ir('rh','mov',{termos:[n(p.quem)],rot:p.quem});
+    try{log('Copilot','Executou a pedido do usuário (com confirmação): '+p.desc)}catch(e){}
+    return '✅ Pronto: <b>'+esc(p.desc)+'</b>. Situação: <b>Pendente</b> de aprovação do RH.'+(r.aviso?'<br>'+esc(r.aviso):'');
+  }
+  if(p.k==='movDecide'){
+    const r=window.__mov.decidir(p.id,p.dec,p.sal);
+    if(!r.ok)return '⚠️ Não foi possível concluir: '+esc(r.err);
+    ir('rh','mov',{termos:[n(p.quem)],rot:p.quem});
+    try{log('Copilot','Executou a pedido do RH (com confirmação): '+p.desc)}catch(e){}
+    return '✅ Pronto: <b>'+esc(p.desc)+'</b>. Situação: <b>'+esc(r.m.status)+'</b>.';
+  }
+  if(p.k==='folhaFecha'||p.k==='folhaReabre'||p.k==='folhaPub'){
+    const F=window.__folha;let r;
+    if(p.k==='folhaFecha')r=F.fechar(p.ym,eu()?eu().nome:'RH');else if(p.k==='folhaReabre')r=F.reabrir(p.ym,p.just);else r=F.publicar(p.ym);
+    if(!r.ok)return '⚠️ Não foi possível concluir: '+esc(r.err);
+    ir('rh','folha');
+    try{log('Copilot','Executou a pedido do RH (com confirmação): '+p.desc)}catch(e){}
+    return '✅ Pronto: <b>'+esc(p.desc)+'</b>.';
+  }
   if(p.k==='decAtest'||p.k==='decAjuste'){
     ir('rh',p.k==='decAtest'?'atestados':'ajustes',{termos:[n(p.quem)],rot:p.quem});
     const b=document.querySelector('#app [data-act="'+p.k+'"][data-id="'+p.id+'"][data-d="'+p.d+'"]');
@@ -951,8 +1105,9 @@ function msgHtml(m,i){
   return `<div class="ag-a">${m.t}${(m.tools||[]).map(t=>`<div class="ag-t">🛠 ${esc(t.f)}(${esc(t.a)}) → ${esc(t.r)}</div>`).join('')}${acoesHtml(m.acoes)}${conf}</div>`;
 }
 function chips(){
-  const ex=souRH()?['Mostre os atestados pendentes','Abra o banco de horas da Ana','Quem está atrasado hoje?','Aprove o atestado da Fernanda','Quem está de férias próximas?','Exporte a folha em CSV','A Mariana trabalha amanhã?'].concat(TEM_RH?['Abra os afastamentos','Onde faço uma admissão?']:[])
-    :['Onde envio um atestado?','Qual é o meu saldo de horas?','Quando é a minha próxima folga?','Esqueci de bater o ponto. O que faço?','Onde vejo o comprovante da batida?'];
+  const R_=[['Mostre os atestados pendentes','atestados'],['Abra o banco de horas da Ana','banco'],['Quem está atrasado hoje?','dashboard'],['Aprove o atestado da Fernanda','atestados'],['Quem está de férias próximas?','ferias'],['Exporte a folha em CSV','relat'],['Como está o fechamento da folha?','folha'],['Mostre as movimentações pendentes','mov'],['Histórico do Carlos','mov'],['A Mariana trabalha amanhã?','escalas'],['Abra os afastamentos','afast'],['Onde faço uma admissão?','adm'],['Abra a auditoria','audit'],['Abra as cercas virtuais','cercas'],['Qual o salário da Ana?','$sal']];
+  const C_=['Onde envio um atestado?','Qual é o meu saldo de horas?','Quando é a minha próxima folga?','Esqueci de bater o ponto. O que faço?','Onde vejo o comprovante da batida?'];
+  const ex=souRH()?R_.filter(x=>pode('rh',x[1])&&(TEM_RH||!['afast','adm','ferias'].includes(x[1]))).map(x=>x[0]).slice(0,8):C_;
   $('ag-ch').innerHTML=ex.map(e=>`<button type="button" class="ag-chip">${esc(e)}</button>`).join('');
 }
 function desenhar(){
@@ -980,6 +1135,8 @@ function enviar(t){
   },380);
 }
 function ir(v,t,filtro,marc){
+  if(!pode(v,t))return;
+  if(window.__portal)window.__portal.mostrarApp();
   FILT=filtro&&filtro.termos&&filtro.termos.length?{v,t,termos:filtro.termos,rot:filtro.rot}:null;
   if(marc)marcFiltro=marc;
   if(v==='rh'){view='rh';rhTela=t}else{view='col';tela=t}
@@ -1001,7 +1158,9 @@ $('ag-pnl').addEventListener('click',e=>{
 });
 /* troca de perfil (app/RH): atualiza as sugestões */
 ['bCol','bRh'].forEach(id=>{const b=document.getElementById(id);if(b)b.addEventListener('click',()=>setTimeout(chips,50))});
-window.__agente={responder,buscarTela,feriados};
+window.__agente={responder,buscarTela,feriados,
+  abrir:t=>{$('ag-pnl').classList.add('on');desenhar();if(t)enviar(t);else $('ag-i').focus()},
+  atualizar:()=>{M={msgs:[],ctx:{colab:null,assunto:''}};guardar();desenhar()}};
 })();
 
 </script>
