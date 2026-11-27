@@ -2,10 +2,10 @@
 <html lang="pt-BR">
 <head>
 <script>window.__MODO='app';</script>
-<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0b2a63"><link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" href="icon-192.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ágape"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0b2a63"><link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" href="icon-192.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ágape RH"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ágape Colaborador</title>
+<title>Ágape Systems RH · Colaborador</title>
 <style>
 :root{--azul:#087e61;--azul2:#103e35;--verde:#13a77a;--vermelho:#c0392b;--amarelo:#f29e4c;--ouro:#d4af37;--bg:#f3f6f5;--card:#fff;--txt:#193b35;--mut:#748780;--bd:#dbe6e1}
 *{box-sizing:border-box}
@@ -137,7 +137,7 @@ function seed(){
   }
   const ds=ymd(hoje);
   const hojeEnt={1:475,3:478,6:476,7:473,2:507,8:509}; // 4 e 5: sem batida
-  for(const c of colabs){ if(hojeEnt[c.id]!=null&&escalado(c,hoje)) push(c,ds,'entrada',hojeEnt[c.id],c.id===6?'relogio':'app'); }
+  for(const c of colabs){ if(hojeEnt[c.id]!=null&&hojeEnt[c.id]<=hoje.getHours()*60+hoje.getMinutes()&&escalado(c,hoje)) push(c,ds,'entrada',hojeEnt[c.id],c.id===6?'relogio':'app'); }
   const atestados=[{id:1,colab:4,ini:ymd(hoje),dias:1,motivo:'Consulta médica',arq:'atestado_joao.pdf',status:'Aprovado',em:ymd(hoje)},
                    {id:2,colab:3,ini:ymd(addDias(hoje,-5)),dias:1,motivo:'Exame de rotina',arq:'exame_fernanda.jpg',status:'Pendente',em:ymd(addDias(hoje,-4))}];
   const ajustes=[{id:1,colab:2,data:diaImpar,tipo:'saida',hora:'17:05',just:'Esqueci de bater a saída; saí no horário normal.',status:'Pendente',em:ymd(hoje)}];
@@ -1330,6 +1330,12 @@ body.ap-off #ap{display:flex}
 #ap .ct b{display:block;font-size:13px}
 #ap .ins{width:min(380px,100%);background:#ffffff1f;border:1px solid #ffffff66;color:#fff;border-radius:12px;padding:11px;font-weight:700}
 #ap .dica{width:min(380px,100%);font-size:12.5px;color:#cfdcf5;background:#ffffff12;border-radius:10px;padding:9px 11px}
+#ap-modal{position:fixed;inset:0;z-index:80;background:#000a;display:none;align-items:center;justify-content:center;padding:14px}
+#ap-modal.on{display:flex}
+#ap-modal .box{background:#fff;color:#193b35;border-radius:18px;max-width:440px;width:100%;max-height:90vh;overflow:auto;padding:18px 20px;font-family:'Segoe UI',Arial,sans-serif;font-size:14px;line-height:1.5}
+#ap-modal h2{margin:0 0 6px;color:#0b2a63;font-size:19px}#ap-modal h3{margin:12px 0 2px;font-size:14px;color:#12408c}#ap-modal p{margin:0 0 6px;color:#193b35}
+#ap-modal .go{width:100%;background:#0b2a63;color:#fff;border:0;border-radius:10px;padding:11px;font-weight:700}
+#ap-modal .fx{width:100%;margin-top:8px;background:#fff;border:1px solid #0b2a63;color:#0b2a63;border-radius:10px;padding:10px;font-weight:700}
 #ap-t{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:#12264f;color:#fff;border-radius:20px;padding:9px 16px;font-size:13px;z-index:70;display:none}
 `;
 const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
@@ -1342,17 +1348,36 @@ let evIns=null;
 const standalone=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();evIns=e;desenhaLogin();topo()});
 addEventListener('appinstalled',()=>{evIns=null;toast('Aplicativo instalado!');desenhaLogin()});
+const UA=navigator.userAgent||'';
+const IOS=/iphone|ipad|ipod/i.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const ANDROID=/android/i.test(UA);
+const NAVEGADOR_APP=/FBAN|FBAV|FB_IAB|Instagram|Line\/|Twitter|MicroMessenger|Messenger|TikTok|Snapchat|GSA\//i.test(UA);
+const SAMSUNG=/SamsungBrowser/i.test(UA);
 function instalarHtml(){
-  if(standalone)return '';
-  if(evIns)return '<button class="ins" data-ap="instalar">📲 Instalar o aplicativo no celular</button>';
-  if(/iphone|ipad|ipod/i.test(navigator.userAgent))return '<div class="dica">📲 No iPhone: toque em <b>Compartilhar</b> e depois em <b>Adicionar à Tela de Início</b>.</div>';
-  return '<div class="dica">📲 Para instalar: abra o menu do navegador (⋮) e escolha <b>Instalar aplicativo</b> ou <b>Adicionar à tela inicial</b>.</div>';
+  if(standalone)return '<div class="dica">✅ Você já está usando o aplicativo instalado.</div>';
+  const aviso=NAVEGADOR_APP?'<div class="dica" style="background:#7a4b0633;border:1px solid #f29e4c">⚠️ Você abriu por dentro de outro aplicativo (rede social ou mensagens). Ele <b>não instala</b>. Toque no menu (⋮ ou •••) e escolha <b>Abrir no navegador</b> (Chrome ou Safari).</div>':'';
+  const botao=evIns?'<button class="ins" data-ap="instalar">📲 Instalar o aplicativo no celular</button>':'';
+  return aviso+botao+'<button class="ins" data-ap="ajuda" style="background:transparent">'+(evIns?'Não apareceu? ':'')+'Como instalar no meu celular</button>';
 }
+function passosInstalar(){
+  const L=[];
+  if(IOS)L.push(['iPhone ou iPad (use o Safari)','1. Abra este endereço no <b>Safari</b>.<br>2. Toque no botão <b>Compartilhar</b> (quadrado com uma seta para cima, embaixo da tela).<br>3. Role e toque em <b>Adicionar à Tela de Início</b>.<br>4. Toque em <b>Adicionar</b>. O ícone aparece junto com os outros aplicativos.']);
+  else if(SAMSUNG)L.push(['Samsung Internet','1. Toque no menu <b>☰</b> (embaixo, à direita).<br>2. Toque em <b>Adicionar página a</b> e depois em <b>Tela inicial</b>.<br>3. Confirme em <b>Adicionar</b>.']);
+  else if(ANDROID)L.push(['Android (Chrome)','1. Toque nos <b>três pontinhos ⋮</b> (canto superior direito).<br>2. Toque em <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.<br>3. Toque em <b>Instalar</b>. O ícone aparece na tela do celular.']);
+  else L.push(['Computador (Chrome ou Edge)','Clique no ícone de instalação (um monitor com uma seta) no lado direito da barra de endereço e escolha <b>Instalar</b>.']);
+  if(!IOS)L.push(['iPhone (Safari)','Compartilhar › <b>Adicionar à Tela de Início</b>.']);
+  if(!ANDROID&&!SAMSUNG)L.push(['Android (Chrome)','Menu ⋮ › <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.']);
+  return L.map(x=>'<h3>'+x[0]+'</h3><p>'+x[1]+'</p>').join('')+
+    '<h3>Não aparece a opção?</h3><p>• Abra o link <b>/app/</b> (o do aplicativo), e não o do sistema do RH.<br>• Use o <b>Chrome</b> (Android) ou o <b>Safari</b> (iPhone). Navegadores dentro de redes sociais e do WhatsApp não instalam.<br>• Recarregue a página e espere alguns segundos.<br>• Se já instalou antes, procure o ícone <b>Ágape RH</b> na tela do celular.</p>'+
+    '<button class="go" data-ap="copiar" style="margin-top:6px">Copiar o endereço do aplicativo</button>';
+}
+const md=document.createElement('div');md.id='ap-modal';document.body.appendChild(md);
+function janelaInstalar(){md.innerHTML='<div class="box">'+'<h2>Instalar no celular</h2>'+passosInstalar()+'<button class="fx" data-ap="fechar">Fechar</button></div>';md.classList.add('on')}
 
 /* ---------- login ---------- */
 function desenhaLogin(){
   if(mat)return;
-  ov.innerHTML=`<div class="lg"><i>◈</i><b>Ágape</b> Colaborador</div>
+  ov.innerHTML=`<div class="lg"><i>◈</i><b>Ágape</b> Systems RH</div><div style="margin-top:-8px;color:#b6c8ec;font-size:14px">Aplicativo do colaborador</div>
   <form class="cd" id="ap-f" autocomplete="off"><p>Entre com a sua matrícula para bater o ponto e ver a sua vida profissional: férias, contracheques, atrasos e atestados.</p>
    <label>Matrícula</label><input id="ap-m" inputmode="numeric" placeholder="Ex.: 1008"><label>Senha</label><input id="ap-s" type="password" placeholder="••••"><div class="er" id="ap-e"></div><button class="go">Entrar</button></form>
   <div class="cs">${CONTAS.map(m=>{const c=S.colabs.find(x=>x.mat===m);return c?`<button type="button" class="ct" data-ap="conta" data-m="${m}"><b>${c.nome.split(' ').slice(0,2).join(' ')}</b>${c.cargo}</button>`:''}).join('')}</div>
@@ -1373,7 +1398,7 @@ function sair(){mat=null;try{localStorage.removeItem(KS)}catch(e){}mostra();if(w
 function topo(){
   const h=document.querySelector('#app .ph-h');if(!h||!mat)return;
   let t=h.querySelector('.ap-top');if(!t){t=document.createElement('div');t.className='ap-top';h.insertBefore(t,h.firstChild)}
-  t.innerHTML='<b>◈ Ágape</b><span class="sp"></span>'+(evIns&&!standalone?'<button data-ap="instalar">📲 Instalar</button>':'')+'<button data-ap="sair">Sair</button>';
+  t.innerHTML='<b>◈ Ágape Systems RH</b><span class="sp"></span>'+(!standalone?'<button data-ap="'+(evIns?'instalar':'ajuda')+'">📲 Instalar</button>':'')+'<button data-ap="sair">Sair</button>';
 }
 const _renderAp=render;
 render=function(){
@@ -1387,6 +1412,9 @@ document.addEventListener('click',ev=>{
   const t=ev.target.closest('[data-ap]');if(!t)return;const a=t.dataset.ap;
   if(a==='conta'){document.getElementById('ap-m').value=t.dataset.m;document.getElementById('ap-s').value=SENHA;document.getElementById('ap-e').textContent=''}
   else if(a==='instalar'&&evIns){evIns.prompt();evIns.userChoice.then(()=>{evIns=null;desenhaLogin();topo()})}
+  else if(a==='ajuda')janelaInstalar();
+  else if(a==='fechar')md.classList.remove('on');
+  else if(a==='copiar'){const u=location.href.split('#')[0];(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>toast('Endereço copiado. Cole no Chrome ou no Safari.')).catch(()=>{prompt('Copie este endereço:',u)})}
   else if(a==='sair')sair();
 });
 document.addEventListener('submit',ev=>{
@@ -1410,7 +1438,7 @@ if('serviceWorker' in navigator&&/^https?:/.test(location.protocol)){navigator.s
 (function(){
 'use strict';
 if(window.__agente)return;
-const NOME=/RH/.test(document.title)?'Ágape RH 360':'Ágape Ponto';
+const NOME=/RH/.test(document.title)?'Ágape Systems RH':'Ágape Ponto';
 const TEM_RH=(typeof RHM!=='undefined')&&RHM.some(r=>r[0]==='ferias');
 const TEM_ADM=(typeof RHM!=='undefined')&&RHM.some(r=>r[0]==='adm');
 const telaExiste=t=>(typeof RHM!=='undefined')&&RHM.some(r=>r[0]===t);
@@ -1537,7 +1565,7 @@ function acharData(q){
 /* ---------- respostas ---------- */
 const R=(texto,trace,acoes,conf)=>({texto,tools:trace||[],acoes:acoes||[],conf:!!conf});
 function negaOutro(trace,c){
-  return R(`No <b>App do colaborador</b> eu só mostro os <b>seus</b> dados (regra 1, LGPD). Informações de ${esc(primeiro(c))} ficam ${window.__MODO==='app'?'no sistema do RH (<b>Ágape RH 360</b>)':'no <b>Painel do RH</b>'}.`,trace,[{rot:'Ir para o Painel do RH',v:'rh',t:'dashboard'}]);
+  return R(`No <b>App do colaborador</b> eu só mostro os <b>seus</b> dados (regra 1, LGPD). Informações de ${esc(primeiro(c))} ficam ${window.__MODO==='app'?'no sistema do RH (<b>Ágape Systems RH</b>)':'no <b>Painel do RH</b>'}.`,trace,[{rot:'Ir para o Painel do RH',v:'rh',t:'dashboard'}]);
 }
 function respCalendario(q,c,trace){
   if(!c){
@@ -1660,7 +1688,7 @@ function responder0(texto){
   const lembrar=()=>{if(c){M.ctx.colab=c.id}};
   /* ferramentas de dados (só quando não é pergunta "onde fica") */
   if((!TEM_ADM&&/\b(admiss\w*|demiss\w*|rescis\w*|inss|afastament\w*|esocial|cat)\b/.test(q))||(!TEM_RH&&/\b(ferias|fechamento|promoc\w*|promov\w*|movimenta\w*|transferenc\w*|reajuste)\b/.test(q))&&!/atestad/.test(q))
-    return R('Esse assunto (admissão, demissão, INSS e afastamentos, eSocial) faz parte do <b>Ágape RH 360 completo</b>. Esta demonstração mostra o <b>ponto</b> (app do colaborador, cercas virtuais, comprovantes, banco de horas e atestados)'+(TEM_RH?', mais <b>férias, movimentações de pessoal e fechamento de folha</b>':'')+'.',[{f:'buscar_tela',a:texto.slice(0,40),r:'módulo fora desta demo'}],[]);
+    return R('Esse assunto (admissão, demissão, INSS e afastamentos, eSocial) faz parte do <b>Ágape Systems RH completo</b>. Esta demonstração mostra o <b>ponto</b> (app do colaborador, cercas virtuais, comprovantes, banco de horas e atestados)'+(TEM_RH?', mais <b>férias, movimentações de pessoal e fechamento de folha</b>':'')+'.',[{f:'buscar_tela',a:texto.slice(0,40),r:'módulo fora desta demo'}],[]);
   window.__textoOriginal=texto;
   if(!verbo&&TEM_RH&&/\b(feche|fechar|encerre|encerrar|reabra|reabrir)\b/.test(q)&&/folha/.test(q))return respFolhaAcao(q,trace);
   if(!verbo&&TEM_RH&&/\b(publique|publicar)\b/.test(q)&&/(contracheque|holerite)/.test(q))return respFolhaAcao(q,trace);
@@ -1706,8 +1734,8 @@ function responder0(texto){
     if(mesmo){const mc=t.t==='marcacoes'?(/relogio/.test(q)?'relogio':/(celular|app)/.test(q)?'app':/ajuste/.test(q)?'ajuste':null):null;rr.nav={v:t.v,t:t.t,filtro:filtroDe(q,pessoa,t.t),marc:mc}}
     return rr;
   }
-  if(verbo){const r=dados();if(r)return r}
   if(window.__perm&&window.__perm.logado()){const ng=buscarTela(q,true);if(ng.length)return negado(trace,ng[0].r)}
+  if(verbo){const r=dados();if(r)return r}
   if(c&&nomeEnc){lembrar();return R(`Encontrei <b>${esc(c.nome)}</b> (${esc(c.cargo)}, ${esc(c.setor)}). O que você quer saber: <b>ponto de hoje</b>, <b>banco de horas</b>, <b>escala/folga</b> ou <b>atestados</b>?`,(ferrColaborador(trace,c),trace),[]);}
   trace.push({f:'buscar_tela',a:texto.slice(0,40),r:'nada encontrado'});
   return R('Não encontrei isso na demonstração. Tente com outras palavras (exemplos: <i>atestado</i>, <i>banco de horas</i>, <i>escala</i>, <i>cerca virtual</i>'+(TEM_RH?', <i>admissão</i>, <i>INSS</i>':'')+'). Eu só respondo com o que existe nos dados desta demo (regra 6).',trace,[]);

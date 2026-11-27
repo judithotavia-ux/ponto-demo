@@ -4,7 +4,7 @@
 <script>window.__MODO='rh';</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ágape RH 360 – Demonstração</title>
+<title>Ágape Systems RH – Demonstração</title>
 <style>
 :root{--azul:#087e61;--azul2:#103e35;--verde:#13a77a;--vermelho:#c0392b;--amarelo:#f29e4c;--ouro:#d4af37;--bg:#f3f6f5;--card:#fff;--txt:#193b35;--mut:#748780;--bd:#dbe6e1}
 *{box-sizing:border-box}
@@ -73,7 +73,7 @@ body.imp-comp #app,body.imp-comp .top,body.imp-comp .demo,body.imp-comp .foot{di
 </style>
 </head>
 <body>
-<div class="top"><b><span style="color:var(--ouro)">◈</span> ÁGAPE RH 360</b><small style="opacity:.75">RH, Departamento Pessoal e SESMT</small><span class="sp"></span>
+<div class="top"><b><span style="color:var(--ouro)">◈</span> ÁGAPE SYSTEMS RH</b><small style="opacity:.75">RH, Departamento Pessoal e SESMT</small><span class="sp"></span>
 <button id="bCol" class="on">📱 App do colaborador</button><button id="bRh">🖥 Painel do RH</button><button id="bRes" title="Voltar os dados de exemplo">↺ Reiniciar demo</button></div>
 <div class="demo">DEMONSTRAÇÃO com dados fictícios. Reconhecimento facial simulado. Os dados ficam só neste navegador.</div>
 <div id="app"></div>
@@ -136,7 +136,7 @@ function seed(){
   }
   const ds=ymd(hoje);
   const hojeEnt={1:475,3:478,6:476,7:473,2:507,8:509}; // 4 e 5: sem batida
-  for(const c of colabs){ if(hojeEnt[c.id]!=null&&escalado(c,hoje)) push(c,ds,'entrada',hojeEnt[c.id],c.id===6?'relogio':'app'); }
+  for(const c of colabs){ if(hojeEnt[c.id]!=null&&hojeEnt[c.id]<=hoje.getHours()*60+hoje.getMinutes()&&escalado(c,hoje)) push(c,ds,'entrada',hojeEnt[c.id],c.id===6?'relogio':'app'); }
   const atestados=[{id:1,colab:4,ini:ymd(hoje),dias:1,motivo:'Consulta médica',arq:'atestado_joao.pdf',status:'Aprovado',em:ymd(hoje)},
                    {id:2,colab:3,ini:ymd(addDias(hoje,-5)),dias:1,motivo:'Exame de rotina',arq:'exame_fernanda.jpg',status:'Pendente',em:ymd(addDias(hoje,-4))}];
   const ajustes=[{id:1,colab:2,data:diaImpar,tipo:'saida',hora:'17:05',just:'Esqueci de bater a saída; saí no horário normal.',status:'Pendente',em:ymd(hoje)}];
@@ -323,7 +323,7 @@ async function comprovante(b,c,novo){
   ${r('Tipo da marcação',TIPOS[b.tipo])}${r('Local',local)}${r('NSR (nº sequencial de registro)',nsr(b))}
   <div class="cp-l">Identificação da marcação</div><div class="cp-id">${id}</div>
   ${b.foto?`<img src="${b.foto}" style="width:72px;border-radius:8px;margin-top:8px">`:''}
-  <div class="cp-f">ÁGAPE RH 360 · comprovante de demonstração (modelo inspirado na Portaria 671/2021)</div></div>
+  <div class="cp-f">ÁGAPE SYSTEMS RH · comprovante de demonstração (modelo inspirado na Portaria 671/2021)</div></div>
   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec" style="flex:1" onclick="document.body.classList.add('imp-comp');window.print();document.body.classList.remove('imp-comp')">🖨 Imprimir / PDF</button>
   ${navigator.share?`<button class="btn sec" style="flex:1" id="cpShare">↗ Compartilhar</button>`:''}<button class="btn" style="flex:1" onclick="fechaModal()">Fechar</button></div></div></div>`;
   const sh=document.getElementById('cpShare');if(sh)sh.onclick=()=>navigator.share({title:'Comprovante de marcação',text:'Comprovante '+nsr(b)+' – '+c.nome+' – '+TIPOS[b.tipo]+' '+dtBR(ymd(d))+' '+hms+' – ID '+id}).catch(()=>{});
@@ -1292,7 +1292,7 @@ save();render();
 
 </script>
 <script>
-/* ÁGAPE 360 · PORTAL: login do colaborador, perfis e funções liberadas (demonstração).
+/* ÁGAPE SYSTEMS RH · PORTAL: login do colaborador, perfis e funções liberadas (demonstração).
    Tela inicial em estilo "lançador de funções": o colaborador entra, escolhe o perfil e só vê as funções liberadas para ele. */
 (function(){
 'use strict';
@@ -1504,7 +1504,7 @@ function menuUsuario(){
   return `<div class="pt-wrap"><button class="pt-ib" data-pt="dd" data-d="info" title="Sobre" aria-label="Sobre">${svg('info',22)}</button></div>
   <div class="pt-wrap"><button class="pt-ib" data-pt="dd" data-d="bell" title="Alertas" aria-label="Alertas">${svg('bell',23)}${al.length?`<span class="pt-badge">${al.length}</span>`:''}</button>
    ${P.dd==='bell'?`<div class="pt-dd" style="min-width:320px">${al.length?al.map((a,i)=>`<div class="it"><div>${esc(a.t)}</div><button data-pt="alerta" data-i="${i}" style="padding:4px 0;color:#f6df8e">Abrir ➜</button></div>`).join(''):'<div class="it">Nenhum alerta no momento.</div>'}</div>`:''}
-   ${P.dd==='info'?`<div class="pt-dd"><div class="it"><b>Ágape 360</b><br>Demonstração com dados fictícios.<br>Versão 1.0 · ${new Date().getFullYear()}</div><button data-pt="ter">Termos e privacidade</button></div>`:''}</div>
+   ${P.dd==='info'?`<div class="pt-dd"><div class="it"><b>Ágape Systems RH</b><br>Demonstração com dados fictícios.<br>Versão 1.0 · ${new Date().getFullYear()}</div><button data-pt="ter">Termos e privacidade</button></div>`:''}</div>
   <div class="pt-wrap"><button class="pt-user" data-pt="dd" data-d="user"><span class="pt-av">${esc(ini(c.nome))}</span><span class="n">${esc(c.nome.toUpperCase())}</span> ▾</button>
    ${P.dd&&P.dd.startsWith('user')?`<div class="pt-dd">
      <div class="l">Estabelecimento: <b>${esc(empresa().toUpperCase())}</b></div>
@@ -1532,15 +1532,15 @@ function gradeHtml(){
 }
 function rodape(){
   const d=new Date(),M=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
-  return `<div class="pt-ft"><span>Ágape Systems Ltda. <a data-pt="ter">Aviso de Privacidade e Termos de Uso</a></span><span class="c">${esc(empresa().toUpperCase())} · ÁGAPE 360 v1.0 (demonstração)</span><span>${d.getDate()} ${M[d.getMonth()]} ${d.getFullYear()} ${p2(d.getHours())}:${p2(d.getMinutes())}</span><span class="pt-utc">UTC -04:00</span></div>`;
+  return `<div class="pt-ft"><span>Ágape Systems Ltda. <a data-pt="ter">Aviso de Privacidade e Termos de Uso</a></span><span class="c">${esc(empresa().toUpperCase())} · ÁGAPE SYSTEMS RH v1.0 (demonstração)</span><span>${d.getDate()} ${M[d.getMonth()]} ${d.getFullYear()} ${p2(d.getHours())}:${p2(d.getMinutes())}</span><span class="pt-utc">UTC -04:00</span></div>`;
 }
 function desenhar(){
   document.body.classList.toggle('pt-login',P.tela==='login');
   document.body.classList.toggle('pt-home',P.tela==='home');
   document.body.classList.toggle('pt-app',P.tela==='app');
   if(P.tela==='login'){
-    raiz.innerHTML=`<div class="pt-hd"><div class="pt-logo"><i>◈</i><b>Ágape</b> 360</div><span class="pt-sp"></span></div>
-    <div class="pt-lg"><form class="pt-card" id="pt-f" autocomplete="off"><h1><i>◈</i><b>Ágape</b> 360</h1><p>Acesse com a sua matrícula. Você verá apenas as funções liberadas para o seu perfil.</p>
+    raiz.innerHTML=`<div class="pt-hd"><div class="pt-logo"><i>◈</i><b>Ágape</b> Systems RH</div><span class="pt-sp"></span></div>
+    <div class="pt-lg">${/android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent)?`<a href="app/" style="display:block;width:min(400px,94vw);box-sizing:border-box;text-align:center;background:linear-gradient(135deg,#e3bf4b,#c9a227);color:#1b2b55;font-weight:800;text-decoration:none;border-radius:14px;padding:14px 12px;font-size:15px">📱 Você está no celular? Abra o aplicativo do colaborador<br><span style="font-weight:500;font-size:12.5px">É ele que instala e bate o ponto com foto</span></a>`:''}<form class="pt-card" id="pt-f" autocomplete="off"><h1><i>◈</i><b>Ágape</b> Systems RH</h1><p>Acesse com a sua matrícula. Você verá apenas as funções liberadas para o seu perfil.</p>
       <label>Matrícula</label><input id="pt-mat" inputmode="numeric" placeholder="Ex.: 1007"><label>Senha</label><input id="pt-sen" type="password" placeholder="••••"><div class="pt-err" id="pt-err"></div><button class="pt-go">Entrar</button></form>
      <div class="pt-contas"><h2>Contas de demonstração (clique para preencher)</h2><div class="pt-cg">${USUARIOS.map(u=>{const c=S.colabs.find(x=>x.mat===u.mat);return c?`<button type="button" class="pt-ct" data-pt="conta" data-m="${u.mat}"><b>${esc(c.nome)}</b><small>${esc(c.cargo)} · mat. ${u.mat}</small>${u.perfis.map(p=>`<span class="pt-pf">${esc(PERFIS[p])}</span>`).join('')}</button>`:''}).join('')}</div>
       <p style="text-align:center;color:#8ea8d9;font-size:11.5px;margin-top:10px">Senha das contas de demonstração: <b>${SENHA}</b>. Dados fictícios.</p>
@@ -1549,7 +1549,7 @@ function desenhar(){
   }
   if(P.tela==='home'){
     const nf=func().length;
-    raiz.innerHTML=`<div class="pt-hd"><div class="pt-logo"><i>◈</i><b>Ágape</b> 360</div><span class="pt-sp"></span>${menuUsuario()}</div>
+    raiz.innerHTML=`<div class="pt-hd"><div class="pt-logo"><i>◈</i><b>Ágape</b> Systems RH</div><span class="pt-sp"></span>${menuUsuario()}</div>
     <div class="pt-main"><div class="pt-busca">${svg('lupa',22)}<input id="pt-q" value="${esc(P.q)}" placeholder="Buscar função… (Enter) ou pergunte ao Copilot" autocomplete="off"></div>
      <div class="pt-perfil">Perfil ativo: <b style="color:#fff">${esc(PERFIS[P.perfil])}</b> · ${esc(DESC[P.perfil])} · ${nf} função(ões) liberada(s)</div>
      <div class="pt-tabs"><button class="${P.tab==='f'?'on':''}" data-pt="tab" data-t="f">Funções</button><button class="${P.tab==='u'?'on':''}" data-pt="tab" data-t="u">Utilitários</button></div>
@@ -1558,7 +1558,7 @@ function desenhar(){
   }
   /* app */
   const f=FUNC.find(x=>x[4]===view&&x[5]===(view==='rh'?rhTela:tela))||(view==='col'?FUNC.find(x=>x[4]==='col'&&x[5]==='inicio'):null);
-  bar.innerHTML=`<div class="pt-logo"><i>◈</i><b>Ágape</b> 360</div><button class="vt" data-pt="home">‹ Início</button><span class="tt" id="pt-tt">${esc(f?f[1]:(PERFIS[P.perfil]))}</span><span class="pt-sp"></span>${menuUsuario()}`;
+  bar.innerHTML=`<div class="pt-logo"><i>◈</i><b>Ágape</b> Systems RH</div><button class="vt" data-pt="home">‹ Início</button><span class="tt" id="pt-tt">${esc(f?f[1]:(PERFIS[P.perfil]))}</span><span class="pt-sp"></span>${menuUsuario()}`;
 }
 
 /* ---------- ações ---------- */
@@ -1583,7 +1583,7 @@ function acaoUtil(id){
   if(id==='app'){window.open('app/','_blank');return}
   if(id==='cad'){const e=S.empresas.find(x=>x.id===c.emp)||{};janela(`<h3>Meu cadastro</h3><table><tr><td class="mut">Nome</td><td><b>${esc(c.nome)}</b></td></tr><tr><td class="mut">Matrícula</td><td>${esc(c.mat)}</td></tr><tr><td class="mut">Cargo</td><td>${esc(c.cargo)}</td></tr><tr><td class="mut">Setor</td><td>${esc(c.setor)}</td></tr><tr><td class="mut">Escala</td><td>${esc(c.escala)}</td></tr><tr><td class="mut">Estabelecimento</td><td>${esc(e.nome||'')}</td></tr><tr><td class="mut">Admissão</td><td>${c.adm?dtBR(c.adm):'—'}</td></tr><tr><td class="mut">CPF</td><td>${esc(c.cpf||'—')} <span class="mut">(mascarado)</span></td></tr><tr><td class="mut">Perfis liberados</td><td>${usr().perfis.map(p=>`<span class="tag t-az">${esc(PERFIS[p])}</span>`).join(' ')}</td></tr></table><div class="mut">Os dados completos ficam no cadastro do RH. O chat nunca mostra CPF nem dados bancários.</div>`)}
   else if(id==='sen'){janela(`<h3>Alterar senha</h3><label>Senha atual</label><input type="password" id="pt-s0"><label>Nova senha</label><input type="password" id="pt-s1"><label>Confirmar nova senha</label><input type="password" id="pt-s2"><div class="mut">Na demonstração a senha não é alterada. Na versão real, a troca exige a senha atual, tamanho mínimo e registro na Auditoria.</div><button class="btn" data-pt="senOk" style="margin-top:8px">Salvar</button>`)}
-  else if(id==='sup'){P.sup=!P.sup;if(P.sup){const pm=['col','rh'].map(v=>FUNC.filter(f=>f[4]===v&&f[3].includes(P.perfil)).map(f=>f[5]).join(', ')).filter(Boolean).join(' | ');janela(`<h3>Modo de suporte (ligado)</h3><table><tr><td class="mut">Usuário</td><td>${esc(c.nome)} (mat. ${c.mat})</td></tr><tr><td class="mut">Perfil ativo</td><td>${esc(PERFIS[P.perfil])}</td></tr><tr><td class="mut">Telas liberadas</td><td style="word-break:break-word">${esc(pm)}</td></tr><tr><td class="mut">Versão</td><td>Ágape 360 · demonstração</td></tr><tr><td class="mut">Armazenamento</td><td>Somente neste navegador</td></tr><tr><td class="mut">Horário</td><td>${new Date().toLocaleString('pt-BR')}</td></tr></table><div class="mut">Use este quadro ao abrir um chamado de suporte.</div>`)}else toast('Modo de suporte desligado.');desenhar()}
+  else if(id==='sup'){P.sup=!P.sup;if(P.sup){const pm=['col','rh'].map(v=>FUNC.filter(f=>f[4]===v&&f[3].includes(P.perfil)).map(f=>f[5]).join(', ')).filter(Boolean).join(' | ');janela(`<h3>Modo de suporte (ligado)</h3><table><tr><td class="mut">Usuário</td><td>${esc(c.nome)} (mat. ${c.mat})</td></tr><tr><td class="mut">Perfil ativo</td><td>${esc(PERFIS[P.perfil])}</td></tr><tr><td class="mut">Telas liberadas</td><td style="word-break:break-word">${esc(pm)}</td></tr><tr><td class="mut">Versão</td><td>Ágape Systems RH · demonstração</td></tr><tr><td class="mut">Armazenamento</td><td>Somente neste navegador</td></tr><tr><td class="mut">Horário</td><td>${new Date().toLocaleString('pt-BR')}</td></tr></table><div class="mut">Use este quadro ao abrir um chamado de suporte.</div>`)}else toast('Modo de suporte desligado.');desenhar()}
   else if(id==='cop'){if(window.__agente){window.__agente.abrir()}else toast('O Copilot não está disponível nesta demo.')}
   else if(id==='ter'){janela(`<h3>Termos e privacidade</h3><p>Esta é uma <b>demonstração</b> da Ágape Systems com dados fictícios. Nada é enviado para fora do seu navegador.</p><p>Na versão real, o tratamento de dados pessoais e dados sensíveis (como saúde) segue a LGPD, com perfis de acesso, registro de consultas na Auditoria e base legal definida pelo controlador. Termos finais sujeitos à revisão jurídica.</p>`)}
   else if(id==='rst'){if(confirm('Voltar todos os dados para o exemplo inicial?')){const m=P.mat;S=seed();const cc=S.colabs.find(x=>x.mat===m);S.me=cc?cc.id:S.colabs[0].id;save();try{localStorage.removeItem(KEY+'.agente')}catch(e){}toast('Demonstração reiniciada.');irHome()}}
@@ -1618,7 +1618,7 @@ document.addEventListener('submit',ev=>{
   if(!ok){
     const e=document.getElementById('pt-err'),u=USUARIOS.find(x=>x.mat===m),c=S.colabs.find(x=>x.mat===m);
     if(e){
-      if(!u&&c)e.innerHTML='A matrícula <b>'+esc(m)+'</b> ('+esc(c.nome.split(' ')[0])+') é de <b>colaborador</b>. O RH 360 é para RH, DP, SESMT, gestores e administradores. Use o <a href="app/" style="color:#f6df8e;font-weight:700">aplicativo do colaborador</a>.';
+      if(!u&&c)e.innerHTML='A matrícula <b>'+esc(m)+'</b> ('+esc(c.nome.split(' ')[0])+') é de <b>colaborador</b>. O Ágape Systems RH é para RH, DP, SESMT, gestores e administradores. Use o <a href="app/" style="color:#f6df8e;font-weight:700">aplicativo do colaborador</a>.';
       else if(!u)e.textContent='Matrícula não encontrada. Use uma das contas de demonstração abaixo.';
       else e.textContent='Senha incorreta. Nas contas de demonstração a senha é: '+SENHA;
     }
@@ -1673,7 +1673,7 @@ setInterval(()=>{if(P.tela==='home'||P.tela==='login'){const f=raiz.querySelecto
 (function(){
 'use strict';
 if(window.__agente)return;
-const NOME=/RH/.test(document.title)?'Ágape RH 360':'Ágape Ponto';
+const NOME=/RH/.test(document.title)?'Ágape Systems RH':'Ágape Ponto';
 const TEM_RH=(typeof RHM!=='undefined')&&RHM.some(r=>r[0]==='ferias');
 const TEM_ADM=(typeof RHM!=='undefined')&&RHM.some(r=>r[0]==='adm');
 const telaExiste=t=>(typeof RHM!=='undefined')&&RHM.some(r=>r[0]===t);
@@ -1800,7 +1800,7 @@ function acharData(q){
 /* ---------- respostas ---------- */
 const R=(texto,trace,acoes,conf)=>({texto,tools:trace||[],acoes:acoes||[],conf:!!conf});
 function negaOutro(trace,c){
-  return R(`No <b>App do colaborador</b> eu só mostro os <b>seus</b> dados (regra 1, LGPD). Informações de ${esc(primeiro(c))} ficam ${window.__MODO==='app'?'no sistema do RH (<b>Ágape RH 360</b>)':'no <b>Painel do RH</b>'}.`,trace,[{rot:'Ir para o Painel do RH',v:'rh',t:'dashboard'}]);
+  return R(`No <b>App do colaborador</b> eu só mostro os <b>seus</b> dados (regra 1, LGPD). Informações de ${esc(primeiro(c))} ficam ${window.__MODO==='app'?'no sistema do RH (<b>Ágape Systems RH</b>)':'no <b>Painel do RH</b>'}.`,trace,[{rot:'Ir para o Painel do RH',v:'rh',t:'dashboard'}]);
 }
 function respCalendario(q,c,trace){
   if(!c){
@@ -1923,7 +1923,7 @@ function responder0(texto){
   const lembrar=()=>{if(c){M.ctx.colab=c.id}};
   /* ferramentas de dados (só quando não é pergunta "onde fica") */
   if((!TEM_ADM&&/\b(admiss\w*|demiss\w*|rescis\w*|inss|afastament\w*|esocial|cat)\b/.test(q))||(!TEM_RH&&/\b(ferias|fechamento|promoc\w*|promov\w*|movimenta\w*|transferenc\w*|reajuste)\b/.test(q))&&!/atestad/.test(q))
-    return R('Esse assunto (admissão, demissão, INSS e afastamentos, eSocial) faz parte do <b>Ágape RH 360 completo</b>. Esta demonstração mostra o <b>ponto</b> (app do colaborador, cercas virtuais, comprovantes, banco de horas e atestados)'+(TEM_RH?', mais <b>férias, movimentações de pessoal e fechamento de folha</b>':'')+'.',[{f:'buscar_tela',a:texto.slice(0,40),r:'módulo fora desta demo'}],[]);
+    return R('Esse assunto (admissão, demissão, INSS e afastamentos, eSocial) faz parte do <b>Ágape Systems RH completo</b>. Esta demonstração mostra o <b>ponto</b> (app do colaborador, cercas virtuais, comprovantes, banco de horas e atestados)'+(TEM_RH?', mais <b>férias, movimentações de pessoal e fechamento de folha</b>':'')+'.',[{f:'buscar_tela',a:texto.slice(0,40),r:'módulo fora desta demo'}],[]);
   window.__textoOriginal=texto;
   if(!verbo&&TEM_RH&&/\b(feche|fechar|encerre|encerrar|reabra|reabrir)\b/.test(q)&&/folha/.test(q))return respFolhaAcao(q,trace);
   if(!verbo&&TEM_RH&&/\b(publique|publicar)\b/.test(q)&&/(contracheque|holerite)/.test(q))return respFolhaAcao(q,trace);
@@ -1969,8 +1969,8 @@ function responder0(texto){
     if(mesmo){const mc=t.t==='marcacoes'?(/relogio/.test(q)?'relogio':/(celular|app)/.test(q)?'app':/ajuste/.test(q)?'ajuste':null):null;rr.nav={v:t.v,t:t.t,filtro:filtroDe(q,pessoa,t.t),marc:mc}}
     return rr;
   }
-  if(verbo){const r=dados();if(r)return r}
   if(window.__perm&&window.__perm.logado()){const ng=buscarTela(q,true);if(ng.length)return negado(trace,ng[0].r)}
+  if(verbo){const r=dados();if(r)return r}
   if(c&&nomeEnc){lembrar();return R(`Encontrei <b>${esc(c.nome)}</b> (${esc(c.cargo)}, ${esc(c.setor)}). O que você quer saber: <b>ponto de hoje</b>, <b>banco de horas</b>, <b>escala/folga</b> ou <b>atestados</b>?`,(ferrColaborador(trace,c),trace),[]);}
   trace.push({f:'buscar_tela',a:texto.slice(0,40),r:'nada encontrado'});
   return R('Não encontrei isso na demonstração. Tente com outras palavras (exemplos: <i>atestado</i>, <i>banco de horas</i>, <i>escala</i>, <i>cerca virtual</i>'+(TEM_RH?', <i>admissão</i>, <i>INSS</i>':'')+'). Eu só respondo com o que existe nos dados desta demo (regra 6).',trace,[]);
