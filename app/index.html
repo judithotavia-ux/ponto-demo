@@ -74,7 +74,7 @@ body.imp-comp #app,body.imp-comp .top,body.imp-comp .demo,body.imp-comp .foot{di
 </style>
 </head>
 <body>
-<div class="top"><b><span style="color:var(--ouro)">◈</span> ÁGAPE PONTO</b><small style="opacity:.75">Gestão inteligente de jornadas</small><span class="sp"></span>
+<div class="top"><b><span style="color:var(--ouro)">◈</span> ÁGAPE SYSTEMS RH</b><small style="opacity:.75">Aplicativo do colaborador</small><span class="sp"></span>
 <button id="bCol" class="on">📱 App do colaborador</button><button id="bRh">🖥 Painel do RH</button><button id="bRes" title="Voltar os dados de exemplo">↺ Reiniciar demo</button></div>
 <div class="demo">DEMONSTRAÇÃO com dados fictícios. Reconhecimento facial simulado. Os dados ficam só neste navegador.</div>
 <div id="app"></div>
@@ -1142,13 +1142,17 @@ document.addEventListener('click',ev=>{const t=ev.target.closest('[data-xact="ho
 /* ---------- DP, SESMT, FOTOS DE PONTO E PRONTUÁRIO DO COLABORADOR (demonstração) ---------- */
 const nomePerfil=()=>window.__perm&&window.__perm.logado&&window.__perm.logado()?window.__perm.perfil():'';
 const verSal=()=>!window.__perm||!window.__perm.logado||!window.__perm.logado()||window.__perm.pode('rh','$sal');
-function cidVisivel(){return !window.__perm||!window.__perm.logado||!window.__perm.logado()||nomePerfil()==='SESMT'}
+function cidVisivel(){return !window.__perm||!window.__perm.logado||!window.__perm.logado()||nomePerfil()==='SESMT'||nomePerfil()==='Diretoria · Proprietário'}
 
 function addPessoas(s){
-  if(!s.colabs||s.colabs.some(c=>c.mat==='1009'))return;
+  if(!s.colabs)return;
+  const tem=m=>s.colabs.some(c=>c.mat===m);
   const novo=(nome,mat,cargo,setor,sal,adm,cpf)=>({id:s.nid.c++,nome,mat,cargo,setor,escala:'5x2',emp:1,sal,saldoIni:0,externo:false,cpf,adm});
-  const N=[novo('Juliana Prado Medeiros','1009','Analista de Departamento Pessoal','Departamento Pessoal',4200,'2022-08-01','***.512.386-**'),
-           novo('Roberto Silva Campos','1010','Técnico de Segurança do Trabalho','SESMT',4600,'2020-06-15','***.298.741-**')];
+  const N=[];
+  if(!tem('1009'))N.push(novo('Juliana Prado Medeiros','1009','Analista de Departamento Pessoal','Departamento Pessoal',4200,'2022-08-01','***.512.386-**'));
+  if(!tem('1010'))N.push(novo('Roberto Silva Campos','1010','Técnico de Segurança do Trabalho','SESMT',4600,'2020-06-15','***.298.741-**'));
+  if(!tem('1011'))N.push(novo('Marcos Antônio Vilela','1011','Diretor-Proprietário','Diretoria',18000,'2015-03-02','***.100.200-**'));
+  if(!N.length)return;
   const rnd=mulberry(77),hoje=new Date(),f=(s.cercas||[]).find(x=>x.emp===1)||{lat:-3.119,lng:-60.0217,raio:150,nome:'Sede'};
   for(const c of N){
     s.colabs.push(c);
@@ -1250,8 +1254,37 @@ document.addEventListener('change',ev=>{const e=ev.target;
 });
 window.__fotos={de:fotosDe,foto:fotoDe,filtro:f=>Object.assign(fotoF,f)};
 
+/* ---------- DIRETORIA (dono da empresa): indicadores financeiros e de pessoas ---------- */
+X.diretoria=function(){
+  if(!window.__dirLog){window.__dirLog=1;log('Diretoria','Abriu os indicadores da diretoria')}
+  const ym=ymd(new Date()).slice(0,7),ant=ymd(addDias(new Date(ym+'-01T12:00:00'),-1)).slice(0,7);
+  const rows=S.colabs.map(c=>calcColab(c,ym)),T=totais(rows),Ta=totais(S.colabs.map(c=>calcColab(c,ant)));
+  const encargos=R2(T.fgts+R2(T.bruto*.2)),custo=R2(T.bruto+encargos);
+  const dif=Ta.bruto?((T.bruto-Ta.bruto)/Ta.bruto*100):0;
+  const setores={};rows.forEach(r=>{const x=setores[r.setor]||(setores[r.setor]={n:0,bruto:0,fal:0,ext:0});x.n++;x.bruto+=r.bruto;x.fal+=r.faltas;x.ext+=r.extras});
+  const maxS=Math.max(1,...Object.values(setores).map(x=>x.bruto));
+  const at=S.atestados||[],pend=at.filter(a=>a.status==='Pendente').length,diasAt=at.reduce((s,a)=>s+(+a.dias||0),0);
+  const af=(S.afast||[]).length,desl=(S.desligados||[]).length,fa=rows.reduce((s,r)=>s+r.faltas,0),ext=R2(rows.reduce((s,r)=>s+r.extras,0));
+  const crit=window.__ferias?window.__ferias.alertas().filter(a=>a.n==='crit').length:0,mv=(S.mov||[]).filter(m=>m.status==='Pendente').length;
+  const fch=window.__folha&&window.__folha.fechada(ym);
+  const maiores=rows.slice().sort((a,b)=>b.bruto-a.bruto).slice(0,5);
+  return `<h2>Indicadores da Diretoria</h2>
+  <div class="mut">Visão completa da empresa para o proprietário · competência ${mesNome(ym)} · folha ${fch?'<b>fechada</b>':'<b>em aberto</b>'} · valores ilustrativos.</div>
+  <h3>Financeiro</h3>
+  <div class="kpis"><div class="kpi t-az"><b style="font-size:21px">${brl(T.bruto)}</b>Folha bruta</div><div class="kpi t-ok"><b style="font-size:21px">${brl(T.liq)}</b>Folha líquida</div><div class="kpi t-am"><b style="font-size:21px">${brl(encargos)}</b>Encargos (FGTS + patronal est.)</div><div class="kpi t-cz"><b style="font-size:21px">${brl(custo)}</b>Custo total de pessoal</div></div>
+  <div class="kpis"><div class="kpi t-cz"><b style="font-size:21px">${brl(T.n?custo/T.n:0)}</b>Custo médio por colaborador</div><div class="kpi ${dif>5?'t-no':'t-ok'}"><b>${dif>=0?'+':''}${dif.toFixed(1).replace('.',',')}%</b>Folha vs. mês anterior</div><div class="kpi t-am"><b style="font-size:21px">${brl(ext)}</b>Horas extras no mês</div><div class="kpi t-az"><b style="font-size:21px">${brl(R2(T.inss+T.irrf))}</b>INSS + IRRF retidos</div></div>
+  <h3>Pessoas e saúde</h3>
+  <div class="kpis"><div class="kpi t-az"><b>${T.n}</b>Colaboradores ativos</div><div class="kpi t-am"><b>${fa}</b>Faltas no mês</div><div class="kpi t-no"><b>${pend}</b>Atestados pendentes</div><div class="kpi t-cz"><b>${diasAt}</b>Dias de atestado (total)</div></div>
+  <div class="kpis"><div class="kpi t-am"><b>${af}</b>Afastados / INSS</div><div class="kpi ${crit?'t-no':'t-ok'}"><b>${crit}</b>Férias vencidas (risco)</div><div class="kpi t-am"><b>${mv}</b>Movimentações a aprovar</div><div class="kpi t-cz"><b>${desl}</b>Desligamentos</div></div>
+  <h3>Custo por setor</h3>
+  <table><tr><th>Setor</th><th>Pessoas</th><th style="width:40%">Folha bruta</th><th>Faltas</th></tr>${Object.entries(setores).sort((a,b)=>b[1].bruto-a[1].bruto).map(([n,x])=>`<tr><td>${esc(n)}</td><td>${x.n}</td><td><div style="background:#e3ecf9;border-radius:6px"><div style="width:${Math.round(x.bruto/maxS*100)}%;background:#12408c;color:#fff;border-radius:6px;padding:1px 6px;font-size:12px;white-space:nowrap">${brl(x.bruto)}</div></div></td><td>${x.fal}</td></tr>`).join('')}</table>
+  <h3>Maiores remunerações do mês</h3>
+  <table><tr><th>Colaborador</th><th>Cargo</th><th style="text-align:right">Bruto</th><th style="text-align:right">Líquido</th></tr>${maiores.map(r=>`<tr><td>${esc(r.nome)}</td><td>${esc(r.cargo)}</td><td style="text-align:right">${brl(r.bruto)}</td><td style="text-align:right">${brl(r.liq)}</td></tr>`).join('')}</table>
+  <div class="mut" style="margin-top:8px">O proprietário tem acesso a todas as telas do sistema: folha, salários, prontuários, atestados com motivo e CID, fotos de ponto e auditoria. Cada acesso a dado sensível fica registrado na Auditoria (LGPD).</div>`;
+};
+
 /* ---------- liga tudo ---------- */
-RHM.splice(2,0,['adm','🧑‍💼 Admissão'],['dem','🚪 Demissão'],['afast','🏥 INSS e afastamentos'],['ferias','🏖 Férias']);RHM.push(['api','🔌 API e integrações']);RHM.splice(RHM.findIndex(r=>r[0]==='ferias')+1,0,['mov','🔁 Movimentações'],['folha','🧮 Fechamento de folha']);RHM.splice(RHM.findIndex(r=>r[0]==='afast')+1,0,['sesmt','🩺 SESMT']);RHM.splice(RHM.findIndex(r=>r[0]==='colabs')+1,0,['pront','👤 Prontuário'],['fotos','📸 Fotos de ponto']);
+RHM.splice(2,0,['adm','🧑‍💼 Admissão'],['dem','🚪 Demissão'],['afast','🏥 INSS e afastamentos'],['ferias','🏖 Férias']);RHM.push(['api','🔌 API e integrações']);RHM.splice(RHM.findIndex(r=>r[0]==='ferias')+1,0,['mov','🔁 Movimentações'],['folha','🧮 Fechamento de folha']);RHM.splice(RHM.findIndex(r=>r[0]==='afast')+1,0,['sesmt','🩺 SESMT']);RHM.splice(RHM.findIndex(r=>r[0]==='colabs')+1,0,['pront','👤 Prontuário'],['fotos','📸 Fotos de ponto']);RHM.unshift(['diretoria','📊 Indicadores da Diretoria']);
 const _rc=rhConteudo;rhConteudo=function(){const f=X[rhTela];if(f)return f();return rhTela==='atestados'?_rc()+atestadoPonte():rhTela==='dashboard'?_rc()+feriasCard()+folhaCard():_rc()};
 const val=id=>{const e=document.getElementById(id);return e?e.value:''};
 document.addEventListener('click',ev=>{const t=ev.target.closest('[data-xact]');if(!t)return;const a=t.dataset.xact,id=+t.dataset.id;
@@ -1438,7 +1471,7 @@ if('serviceWorker' in navigator&&/^https?:/.test(location.protocol)){navigator.s
 (function(){
 'use strict';
 if(window.__agente)return;
-const NOME=/RH/.test(document.title)?'Ágape Systems RH':'Ágape Ponto';
+const NOME=/RH/.test(document.title)?'Ágape Systems RH':'Ágape Systems RH';
 const TEM_RH=(typeof RHM!=='undefined')&&RHM.some(r=>r[0]==='ferias');
 const TEM_ADM=(typeof RHM!=='undefined')&&RHM.some(r=>r[0]==='adm');
 const telaExiste=t=>(typeof RHM!=='undefined')&&RHM.some(r=>r[0]===t);
@@ -1500,6 +1533,7 @@ const TELAS=[
  {v:'rh',rh:1,t:'afast',r:'INSS e afastamentos',k:['inss','afastamento','afastamentos','afastado','cat','auxilio doenca','maternidade','licenca maternidade','pericia','acidente de trabalho','licenca medica','retorno ao trabalho'],d:'15 dias pagos pela empresa, INSS a partir do 16º dia, CAT e exame de retorno.'},
  {v:'rh',rh:1,t:'ferias',r:'Férias',k:['ferias','ferias proximas','vencimento de ferias','ferias vencidas','programar ferias','aviso de ferias','quem esta de ferias','periodo concessivo','abono pecuniario','alerta de ferias','alertas de ferias','ferias a vencer'],d:'Férias em andamento, próximas e a vencer, com alertas (aviso de 30 dias, pagamento e período concessivo).'},
  {v:'rh',rh:1,t:'mov',r:'Movimentações de Pessoal',k:['movimentacao','movimentacoes','promocao','promocoes','promover','mudanca de setor','trocar de setor','transferencia','transferir','mudanca de escala','mudanca de cargo','reajuste','aumento salarial','historico funcional','historico do colaborador'],d:'Promoção, mudança de setor, escala, empresa e reajuste, com aprovação, vigência e histórico funcional.'},
+ {v:'rh',rh:1,t:'diretoria',r:'Indicadores da Diretoria',k:['indicadores','diretoria','painel do dono','visao do dono','indicadores financeiros','custo de pessoal','custo total','resultado','kpi'],d:'Visão do proprietário: folha, encargos, custo por setor, faltas, atestados, afastamentos e riscos.'},
  {v:'rh',rh:1,t:'folha',r:'Fechamento de Folha',k:['fechamento de folha','fechar a folha','fechamento','folha','folha de pagamento','competencia','custo da folha','conferencia da folha','publicar contracheques'],d:'Conferência, cálculo, fechamento e travamento da competência, com exportação e eSocial.'},
  {v:'rh',rh:1,t:'pront',r:'Prontuário do Colaborador',k:['prontuario','ficha do colaborador','ficha funcional','vida profissional','dados do colaborador','tudo do colaborador'],d:'Ficha completa: dados, remuneração, férias, atrasos, fotos de ponto, atestados e contracheques.'},
  {v:'rh',rh:1,t:'fotos',r:'Fotos de Ponto',k:['foto de ponto','fotos de ponto','fotos do ponto','foto do ponto','fotos das batidas','foto da batida','selfie','fotos'],d:'Fotos tiradas pelo aplicativo no momento da batida, com cerca virtual e reconhecimento facial.'},
@@ -2078,7 +2112,7 @@ function msgHtml(m,i){
   return `<div class="ag-a">${m.t}${(m.tools||[]).map(t=>`<div class="ag-t">🛠 ${esc(t.f)}(${esc(t.a)}) → ${esc(t.r)}</div>`).join('')}${acoesHtml(m.acoes)}${conf}</div>`;
 }
 function chips(){
-  const R_=[['Mostre os atestados pendentes','atestados'],['Abra o banco de horas da Ana','banco'],['Quem está atrasado hoje?','dashboard'],['Aprove o atestado da Fernanda','atestados'],['Quem está de férias próximas?','ferias'],['Exporte a folha em CSV','relat'],['Como está o fechamento da folha?','folha'],['Mostre as movimentações pendentes','mov'],['Histórico do Carlos','mov'],['A Mariana trabalha amanhã?','escalas'],['Abra os afastamentos','afast'],['Onde faço uma admissão?','adm'],['Abra a auditoria','audit'],['Abra as cercas virtuais','cercas'],['Qual o salário da Ana?','$sal'],['Abra o prontuário da Ana','pront'],['Mostre as fotos de ponto de hoje','fotos'],['Abra o painel do SESMT','sesmt']];
+  const R_=[['Mostre os indicadores da diretoria','diretoria'],['Mostre os atestados pendentes','atestados'],['Abra o banco de horas da Ana','banco'],['Quem está atrasado hoje?','dashboard'],['Aprove o atestado da Fernanda','atestados'],['Quem está de férias próximas?','ferias'],['Exporte a folha em CSV','relat'],['Como está o fechamento da folha?','folha'],['Mostre as movimentações pendentes','mov'],['Histórico do Carlos','mov'],['A Mariana trabalha amanhã?','escalas'],['Abra os afastamentos','afast'],['Onde faço uma admissão?','adm'],['Abra a auditoria','audit'],['Abra as cercas virtuais','cercas'],['Qual o salário da Ana?','$sal'],['Abra o prontuário da Ana','pront'],['Mostre as fotos de ponto de hoje','fotos'],['Abra o painel do SESMT','sesmt']];
   const C_=['Quais são os meus atrasos?','Quando são as minhas férias?','Qual é o meu saldo de horas?','Mostre o meu perfil profissional','Onde envio um atestado?','Esqueci de bater o ponto. O que faço?'];
   const ex=souRH()?R_.filter(x=>pode('rh',x[1])&&(telaExiste(x[1])||!['afast','adm','ferias','mov','folha'].includes(x[1]))).map(x=>x[0]).slice(0,8):C_;
   $('ag-ch').innerHTML=ex.map(e=>`<button type="button" class="ag-chip">${esc(e)}</button>`).join('');
