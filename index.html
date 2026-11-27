@@ -1613,8 +1613,16 @@ document.addEventListener('click',ev=>{
 });
 document.addEventListener('submit',ev=>{
   if(ev.target.id!=='pt-f')return;ev.preventDefault();
-  const ok=entrar(document.getElementById('pt-mat').value,document.getElementById('pt-sen').value);
-  if(!ok){const e=document.getElementById('pt-err');if(e)e.textContent='Matrícula ou senha inválida. Use uma das contas de demonstração.'}
+  const m=document.getElementById('pt-mat').value.trim(),sn=document.getElementById('pt-sen').value;
+  const ok=entrar(m,sn);
+  if(!ok){
+    const e=document.getElementById('pt-err'),u=USUARIOS.find(x=>x.mat===m),c=S.colabs.find(x=>x.mat===m);
+    if(e){
+      if(!u&&c)e.innerHTML='A matrícula <b>'+esc(m)+'</b> ('+esc(c.nome.split(' ')[0])+') é de <b>colaborador</b>. O RH 360 é para RH, DP, SESMT, gestores e administradores. Use o <a href="app/" style="color:#f6df8e;font-weight:700">aplicativo do colaborador</a>.';
+      else if(!u)e.textContent='Matrícula não encontrada. Use uma das contas de demonstração abaixo.';
+      else e.textContent='Senha incorreta. Nas contas de demonstração a senha é: '+SENHA;
+    }
+  }
 });
 document.addEventListener('input',ev=>{
   if(ev.target.id==='pt-q'){P.q=ev.target.value;P.pg=0;P.tab=P.q?P.tab:P.tab;document.getElementById('pt-gw').innerHTML=gradeHtml()}
